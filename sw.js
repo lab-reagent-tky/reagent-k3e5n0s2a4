@@ -1,7 +1,7 @@
 /* 試薬在庫管理 Service Worker
    アプリ本体をキャッシュして、通信できない環境でも起動できるようにする。
    アプリを更新したら CACHE_VERSION を変えること。 */
-const CACHE_VERSION = 'reagent-v4';
+const CACHE_VERSION = 'reagent-v6';
 const APP_FILES = [
   './',
   './index.html',

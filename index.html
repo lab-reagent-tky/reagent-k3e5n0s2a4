@@ -307,6 +307,16 @@
   .order-need .num{font-family:var(--font-mono);font-size:1.6rem;font-weight:700;color:var(--danger);line-height:1.1;}
   .order-need .lbl{font-size:.68rem;color:var(--ink-soft);}
   .summary-line{font-size:.85rem;color:var(--ink-soft);margin:0 0 12px;}
+  .form-error{background:var(--danger-bg);border:1px solid var(--danger-line);color:var(--danger);border-radius:var(--radius-sm);padding:10px 12px;font-size:.88rem;margin-top:8px;display:none;}
+  .form-error.show{display:block;}
+  .order-card{flex-wrap:wrap;}
+  .order-done-btn{flex:0 0 100%;min-height:52px;border:2px solid var(--primary);background:#fff;color:var(--primary);border-radius:var(--radius-sm);font-family:var(--font-body);font-size:1rem;font-weight:700;cursor:pointer;}
+  .order-done-btn:active{background:var(--surface-alt);}
+  .ordered-box{margin-top:16px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);}
+  .ordered-box summary{padding:14px 16px;font-weight:600;cursor:pointer;min-height:48px;}
+  .ordered-row{display:flex;align-items:center;gap:10px;padding:10px 16px;border-top:1px solid var(--line);flex-wrap:wrap;}
+  .ordered-row .order-main{flex:1;min-width:180px;}
+  .ordered-row .btn{min-height:44px;}
   .rec-head{background:#fff;border:1px solid var(--ink);margin-bottom:12px;}
   .rec-head .rec-title{font-size:1.1rem;font-weight:700;text-align:center;padding:10px 8px;border-bottom:1px solid var(--ink);}
   .rec-head table{width:100%;border-collapse:collapse;font-size:.82rem;}
@@ -650,6 +660,33 @@ document.addEventListener('click', (e) => {
   input.dispatchEvent(new Event('input', { bubbles: true }));
 });
 
+/* 重複チェック：医療材料コード・バーコードは試薬ごとに必ず異なる */
+function normCode(v) {
+  return String(v ?? '').normalize('NFKC').replace(/\s+/g, '').toUpperCase();
+}
+async function findDuplicate(materialCode, barcode, excludeId) {
+  const reagents = await dbGetAll('reagents');
+  const c = normCode(materialCode), bc = normCode(barcode);
+  for (const r of reagents) {
+    if (excludeId && r.id === excludeId) continue;
+    if (c && normCode(r.materialCode) === c) return { field: 'code', reagent: r };
+    if (bc && normCode(r.barcode) === bc) return { field: 'barcode', reagent: r };
+  }
+  return null;
+}
+function showFormError(msg) {
+  const el = document.getElementById('form-error');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  el.scrollIntoView({ block: 'nearest' });
+}
+function dupMessage(d) {
+  return d.field === 'code'
+    ? `この医療材料コードは、すでに「${d.reagent.name}」に登録されています。医療材料コードは試薬ごとに異なる値にしてください。`
+    : `このバーコードは、すでに「${d.reagent.name}」に登録されています。バーコードは試薬ごとに異なる値にしてください。`;
+}
+
 /* 試薬をタップで選ぶ（検索つき） */
 function openReagentPicker(reagents, onPick) {
   const sorted = [...reagents].sort((a, b) => a.name.localeCompare(b.name, 'ja'));
@@ -962,13 +999,15 @@ async function decrementLot(reagent, lot) {
   const allLots = await dbGetAll('lots');
   const total = allLots.filter(l => l.reagentId === reagent.id).reduce((sum, l) => sum + l.quantity, 0);
   const belowThreshold = total <= (reagent.threshold ?? 0);
+  const isOrdered = !!(await dbGet('reagents', reagent.id))?.orderedAt;
   showUseResult(`
     <div class="scan-result">
       <strong>${escapeHtml(reagent.name)}</strong><br>
       Lot <span class="mono">${escapeHtml(lot.lotNumber)}</span> を使用しました。Lot残数: <strong>${after}</strong>（試薬の合計 ${total}）
+      ${belowThreshold && isOrdered ? '<br><span style="color:var(--warn);font-weight:600;">閾値以下ですが、発注済みです。</span>' : ''}
     </div>
   `);
-  if (belowThreshold) {
+  if (belowThreshold && !isOrdered) {
     showThresholdAlert(reagent, lot, total);
   }
 }
@@ -1096,6 +1135,10 @@ async function submitDelivery() {
       deliveryDate: deliveryDate || todayStr()
     });
     await addLog('納品登録', reagent.name, row.lotNumber.trim(), `個数 ${row.quantity}／期限 ${row.expiryDate || '未設定'}`);
+  }
+  if (reagent.orderedAt) {
+    await dbPut('reagents', { ...(await dbGet('reagents', reagentId)), orderedAt: null });
+    await addLog('発注済み解除', reagent.name, '', '納品の登録により、発注済みの印を自動で外しました', '', { reagentId });
   }
   showToast(`${reagent.name} を ${validRows.length} Lot 登録しました`);
   deliveryRows = [newDeliveryRow()];
@@ -1280,13 +1323,21 @@ async function renderMasterTab() {
   const lots = await dbGetAll('lots');
   const content = document.getElementById('content');
 
+  const codeCount = {}, bcCount = {};
+  reagents.forEach(r => {
+    const c = normCode(r.materialCode), bc = normCode(r.barcode);
+    if (c) codeCount[c] = (codeCount[c] || 0) + 1;
+    if (bc) bcCount[bc] = (bcCount[bc] || 0) + 1;
+  });
   const rows = reagents.map(r => {
     const lotCount = lots.filter(l => l.reagentId === r.id).length;
+    const dupTag = (codeCount[normCode(r.materialCode)] > 1 && normCode(r.materialCode)) ? ' <span class="tag tag-danger">コード重複</span>'
+                 : ((bcCount[normCode(r.barcode)] > 1 && normCode(r.barcode)) ? ' <span class="tag tag-danger">バーコード重複</span>' : '');
     return `
       <div class="reagent-card">
         <div class="reagent-head">
           <div>
-            <div class="reagent-name">${escapeHtml(r.name)}${r.active === false ? ' <span class="tag tag-warn">無効</span>' : ''}</div>
+            <div class="reagent-name">${escapeHtml(r.name)}${r.active === false ? ' <span class="tag tag-warn">無効</span>' : ''}${dupTag}</div>
             <div class="lot-meta">${r.materialCode ? `医療材料コード <span class="mono">${escapeHtml(r.materialCode)}</span> ／ ` : '<span style="color:var(--warn)">医療材料コード未設定</span> ／ '}閾値 ${r.threshold ?? 0} ／ 定数 ${r.par ? r.par : '未設定'} ／ バーコード ${r.barcode ? `<span class="mono">${escapeHtml(r.barcode)}</span>` : '未設定'} ／ 登録Lot数 ${lotCount}</div>
           </div>
           <div class="lot-actions">
@@ -1367,6 +1418,7 @@ function openNewReagentModal(prefillBarcode) {
         ${stepperHtml('<input type="number" min="0" inputmode="numeric" id="new-reagent-par" placeholder="未設定">')}
       </div>
     </div>
+    <div class="form-error" id="form-error"></div>
     <div class="modal-close-row">
       <button class="btn" data-action="cancel">キャンセル</button>
       <button class="btn btn-primary" data-action="save">追加する</button>
@@ -1376,11 +1428,13 @@ function openNewReagentModal(prefillBarcode) {
   document.querySelector('[data-action="save"]').addEventListener('click', async () => {
     const name = document.getElementById('new-reagent-name').value.trim();
     const threshold = Number(document.getElementById('new-reagent-threshold').value) || 0;
-    const barcode = document.getElementById('new-reagent-barcode').value.trim();
+    const barcode = document.getElementById('new-reagent-barcode').value.normalize('NFKC').trim();
     if (!name) { showToast('試薬名を入力してください'); return; }
-    const materialCode = document.getElementById('new-reagent-code').value.trim();
+    const materialCode = document.getElementById('new-reagent-code').value.normalize('NFKC').trim();
     const parRaw = document.getElementById('new-reagent-par').value;
     const par = parRaw === '' ? null : Number(parRaw);
+    const dup = await findDuplicate(materialCode, barcode, null);
+    if (dup) { showFormError(dupMessage(dup)); return; }
     const id = await dbAdd('reagents', { name, threshold, barcode, materialCode, par, active: true });
     await addLog('マスタ新規追加', name, '', `閾値 ${threshold}／定数 ${par ?? '未設定'}／医療材料コード ${materialCode || '未設定'}${barcode ? '／バーコード ' + barcode : ''}`);
     closeModal();
@@ -1422,6 +1476,7 @@ function openEditReagentModal(id) {
       <div class="field">
         <label><input type="checkbox" id="edit-reagent-active" ${r.active === false ? '' : 'checked'} style="width:auto;display:inline-block;margin-right:6px;">使用中の試薬として表示する</label>
       </div>
+      <div class="form-error" id="form-error"></div>
       <div class="modal-close-row">
         <button class="btn" data-action="cancel">キャンセル</button>
         <button class="btn btn-primary" data-action="save">保存</button>
@@ -1431,11 +1486,13 @@ function openEditReagentModal(id) {
     document.querySelector('[data-action="save"]').addEventListener('click', async () => {
       const name = document.getElementById('edit-reagent-name').value.trim();
       const threshold = Number(document.getElementById('edit-reagent-threshold').value) || 0;
-      const barcode = document.getElementById('edit-reagent-barcode').value.trim();
+      const barcode = document.getElementById('edit-reagent-barcode').value.normalize('NFKC').trim();
       const active = document.getElementById('edit-reagent-active').checked;
-      const materialCode = document.getElementById('edit-reagent-code').value.trim();
+      const materialCode = document.getElementById('edit-reagent-code').value.normalize('NFKC').trim();
       const parRaw = document.getElementById('edit-reagent-par').value;
       const par = parRaw === '' ? null : Number(parRaw);
+      const dup = await findDuplicate(materialCode, barcode, r.id);
+      if (dup) { showFormError(dupMessage(dup)); return; }
       const changes = [];
       if (name !== r.name) changes.push(`名称 ${r.name}→${name}`);
       if (threshold !== r.threshold) changes.push(`閾値 ${r.threshold}→${threshold}`);
@@ -1492,7 +1549,7 @@ async function renderOrderTab() {
   const lots = await dbGetAll('lots');
   const content = document.getElementById('content');
 
-  const items = reagents.map(r => {
+  const all = reagents.map(r => {
     const total = lots.filter(l => l.reagentId === r.id).reduce((sum, l) => sum + l.quantity, 0);
     const threshold = r.threshold ?? 0;
     const par = (r.par === null || r.par === undefined || r.par === '') ? null : Number(r.par);
@@ -1500,12 +1557,14 @@ async function renderOrderTab() {
     return { r, total, threshold, par, need };
   }).filter(x => x.total <= x.threshold);
 
-  items.sort((a, b) => (a.total - a.threshold) - (b.total - b.threshold) || a.r.name.localeCompare(b.r.name, 'ja'));
+  const sortFn = (a, b) => (a.total - a.threshold) - (b.total - b.threshold) || a.r.name.localeCompare(b.r.name, 'ja');
+  const items = all.filter(x => !x.r.orderedAt).sort(sortFn);
+  const ordered = all.filter(x => x.r.orderedAt).sort((a, b) => a.r.orderedAt.localeCompare(b.r.orderedAt));
 
   const noPar = items.filter(x => x.par === null).length;
   content.innerHTML = `
     <h2 class="section-title">発注が必要な試薬</h2>
-    <p class="summary-line">${items.length === 0 ? '現在、発注が必要な試薬はありません。' : `${items.length} 件（残数が閾値以下の試薬）。「発注目安」は 定数 − 現在庫 です。`}${noPar ? `<br><span style="color:var(--warn)">定数が未設定の試薬が ${noPar} 件あります（試薬マスタで入力してください）。</span>` : ''}</p>
+    <p class="summary-line">${items.length === 0 ? '現在、発注が必要な試薬はありません。' : `${items.length} 件（残数が閾値以下で、発注済みでない試薬）。発注したら「✓ 発注済みにする」を押すと、この一覧から外れます。`}${noPar ? `<br><span style="color:var(--warn)">定数が未設定の試薬が ${noPar} 件あります（試薬マスタで入力してください）。</span>` : ''}</p>
     ${items.map(x => `
       <div class="order-card ${x.total <= 0 ? 'zero' : ''}">
         <div class="order-main">
@@ -1517,9 +1576,42 @@ async function renderOrderTab() {
           <div class="num">${x.need === null ? '—' : x.need}</div>
           <div class="lbl">発注目安</div>
         </div>
+        <button type="button" class="order-done-btn" data-order-done="${x.r.id}">✓ 発注済みにする</button>
       </div>
     `).join('')}
+    ${ordered.length === 0 ? '' : `
+      <details class="ordered-box">
+        <summary>発注済み（入荷待ち） ${ordered.length} 件</summary>
+        ${ordered.map(x => `
+          <div class="ordered-row">
+            <div class="order-main">
+              <div class="order-code">${x.r.materialCode ? escapeHtml(x.r.materialCode) : '医療材料コード未設定'}</div>
+              <div class="order-name" style="font-size:.95rem;">${escapeHtml(x.r.name)}</div>
+              <div class="order-stats">発注日 ${localDateOf(x.r.orderedAt)} ／ 現在庫 ${x.total}</div>
+            </div>
+            <button type="button" class="btn btn-sm" data-order-undo="${x.r.id}">発注済みを取り消す</button>
+          </div>
+        `).join('')}
+        <div style="padding:10px 16px;font-size:.78rem;color:var(--ink-soft);border-top:1px solid var(--line);">この試薬の納品を登録すると、発注済みの印は自動で外れます。</div>
+      </details>
+    `}
   `;
+  content.querySelectorAll('[data-order-done]').forEach(btn => btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    const r = await dbGet('reagents', Number(btn.dataset.orderDone));
+    await dbPut('reagents', { ...r, orderedAt: new Date().toISOString() });
+    await addLog('発注済み登録', r.name, '', '発注済みにしました（発注リストから除外）', '', { reagentId: r.id });
+    showToast(`${r.name} を発注済みにしました`);
+    renderOrderTab();
+  }));
+  content.querySelectorAll('[data-order-undo]').forEach(btn => btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    const r = await dbGet('reagents', Number(btn.dataset.orderUndo));
+    await dbPut('reagents', { ...r, orderedAt: null });
+    await addLog('発注済み解除', r.name, '', '発注済みを取り消しました（発注リストに戻る）', '', { reagentId: r.id });
+    showToast(`${r.name} を発注リストに戻しました`);
+    renderOrderTab();
+  }));
 }
 
 /* =========================================================
@@ -1614,7 +1706,7 @@ async function importBackup(file) {
 /* =========================================================
    Tab: 操作ログ
 ========================================================= */
-const LOG_TYPES = ['納品登録','使用','個数修正','Lot編集','Lot削除','マスタ新規追加','マスタ編集','マスタ削除'];
+const LOG_TYPES = ['納品登録','使用','個数修正','Lot編集','Lot削除','マスタ新規追加','マスタ編集','マスタ削除','発注済み登録','発注済み解除'];
 let logsView = 'ops';   // 'ops' = 操作ログ, 'usage' = 使用記録
 
 function logsSegHtml() {
