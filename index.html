@@ -1,0 +1,1995 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>試薬在庫管理</title>
+<meta name="theme-color" content="#134656">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="試薬在庫">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script src="zxing.min.js"></script>
+<style>
+  :root{
+    --bg:#F2F6F7;
+    --surface:#FFFFFF;
+    --surface-alt:#E7EFF1;
+    --ink:#17262C;
+    --ink-soft:#5B6E76;
+    --ink-faint:#8B9BA2;
+    --line:#D3DFE2;
+    --primary:#20647C;
+    --primary-dark:#134656;
+    --primary-soft:#DCEBEF;
+    --danger:#AE3B2E;
+    --danger-bg:#FBE9E6;
+    --danger-line:#E7B7AE;
+    --warn:#A9700F;
+    --warn-bg:#FBF0DA;
+    --warn-line:#E8CB93;
+    --ok:#2C6E4F;
+    --ok-bg:#E4F1EA;
+    --radius:12px;
+    --radius-sm:8px;
+    --font-display:'Noto Sans JP','Noto Sans CJK JP','Hiragino Sans','Yu Gothic UI','Yu Gothic',sans-serif;
+    --font-body:'Noto Sans JP','Noto Sans CJK JP','Hiragino Sans','Yu Gothic UI','Yu Gothic',sans-serif;
+    --font-mono:ui-monospace,'Roboto Mono','SFMono-Regular',Consolas,monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:var(--font-body);
+    -webkit-tap-highlight-color:transparent;
+    overscroll-behavior:none;
+  }
+  #app{
+    display:flex;
+    flex-direction:column;
+    height:100vh;
+    max-width:900px;
+    margin:0 auto;
+    background:var(--bg);
+  }
+  .topbar{
+    flex:0 0 auto;
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    padding:14px 20px 12px;
+    background:var(--primary-dark);
+    color:#fff;
+  }
+  .topbar-title{
+    font-family:var(--font-display);
+    font-weight:700;
+    font-size:1.15rem;
+    letter-spacing:.02em;
+  }
+  .topbar-sub{
+    font-size:.78rem;
+    color:#BFDAE2;
+    font-variant-numeric:tabular-nums;
+  }
+  #content{
+    flex:1 1 auto;
+    overflow-y:auto;
+    padding:18px 16px 28px;
+    -webkit-overflow-scrolling:touch;
+  }
+  .tabbar{
+    flex:0 0 auto;
+    display:flex;
+    background:var(--surface);
+    border-top:1px solid var(--line);
+  }
+  .tab-btn{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:3px;
+    padding:9px 4px 10px;
+    background:none;
+    border:none;
+    color:var(--ink-faint);
+    font-family:var(--font-body);
+    font-size:.68rem;
+    line-height:1.1;
+    cursor:pointer;
+  }
+  .tab-btn svg{width:22px;height:22px;stroke:var(--ink-faint);fill:none;stroke-width:1.7;}
+  .tab-btn.active{color:var(--primary);}
+  .tab-btn.active svg{stroke:var(--primary);}
+
+  h2.section-title{
+    font-family:var(--font-display);
+    font-size:1.05rem;
+    font-weight:700;
+    margin:0 0 14px;
+    color:var(--ink);
+  }
+  .card{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:16px;
+    margin-bottom:14px;
+  }
+  .btn{
+    font-family:var(--font-body);
+    font-size:.92rem;
+    font-weight:500;
+    padding:12px 18px;
+    border-radius:var(--radius-sm);
+    border:1px solid var(--line);
+    background:var(--surface);
+    color:var(--ink);
+    cursor:pointer;
+  }
+  .btn:active{transform:translateY(1px);}
+  .btn-primary{background:var(--primary);border-color:var(--primary);color:#fff;}
+  .btn-primary:disabled{opacity:.5;}
+  .btn-danger{background:var(--danger-bg);border-color:var(--danger-line);color:var(--danger);}
+  .btn-ghost{background:none;border:none;color:var(--primary);padding:8px 4px;}
+  .btn-sm{padding:8px 12px;font-size:.82rem;}
+  .btn-block{width:100%;}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;}
+
+  label{display:block;font-size:.8rem;color:var(--ink-soft);margin-bottom:5px;}
+  input[type=text],input[type=number],input[type=date],input[type=search],select,textarea{
+    width:100%;
+    font-family:var(--font-body);
+    font-size:.95rem;
+    padding:10px 11px;
+    border:1px solid var(--line);
+    border-radius:var(--radius-sm);
+    background:#fff;
+    color:var(--ink);
+  }
+  .field{margin-bottom:12px;}
+  .field-row{display:flex;gap:10px;flex-wrap:wrap;}
+  .field-row > .field{flex:1;min-width:150px;}
+  .mono{font-family:var(--font-mono);letter-spacing:.01em;}
+
+  .empty-state{
+    text-align:center;
+    padding:40px 20px;
+    color:var(--ink-faint);
+    font-size:.9rem;
+  }
+
+  .reagent-card{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    margin-bottom:12px;
+    overflow:hidden;
+  }
+  .reagent-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:12px 14px;
+    background:var(--surface-alt);
+  }
+  .reagent-name{font-weight:700;font-size:.98rem;}
+  .reagent-total{font-size:.78rem;color:var(--ink-soft);}
+  .reagent-total.alert{color:var(--danger);font-weight:700;}
+  .lot-row{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:11px 14px;
+    border-top:1px solid var(--line);
+    flex-wrap:wrap;
+  }
+  .lot-row.danger{background:var(--danger-bg);}
+  .lot-row.warn{background:var(--warn-bg);}
+  .lot-main{flex:1;min-width:160px;}
+  .lot-num{font-family:var(--font-mono);font-size:.88rem;font-weight:600;}
+  .lot-meta{font-size:.75rem;color:var(--ink-soft);margin-top:2px;}
+  .tag{
+    display:inline-block;
+    font-size:.68rem;
+    padding:2px 7px;
+    border-radius:999px;
+    margin-left:6px;
+    font-weight:600;
+  }
+  .tag-danger{background:var(--danger);color:#fff;}
+  .tag-warn{background:var(--warn);color:#fff;}
+  .lot-qty{font-family:var(--font-mono);font-size:1.1rem;font-weight:700;min-width:46px;text-align:right;}
+  .lot-actions{display:flex;gap:6px;}
+  .icon-btn{
+    width:34px;height:34px;
+    display:flex;align-items:center;justify-content:center;
+    border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink-soft);
+    cursor:pointer;
+  }
+  .icon-btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;}
+
+  #scan-video{
+    width:100%;max-width:480px;border-radius:var(--radius);background:#000;
+    display:block;margin:0 auto;
+  }
+  .scan-frame{
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:16px;
+    text-align:center;
+    background:var(--surface);
+  }
+  .scan-result{
+    margin-top:14px;
+    padding:14px;
+    border-radius:var(--radius-sm);
+    background:var(--ok-bg);
+    border:1px solid var(--ok);
+  }
+  .scan-result.dim{background:var(--surface-alt);border-color:var(--line);}
+
+  .delivery-rows{border:1px solid var(--line);border-radius:var(--radius-sm);overflow:hidden;margin-bottom:12px;}
+  .delivery-row{display:flex;gap:8px;padding:10px;border-bottom:1px solid var(--line);align-items:flex-end;flex-wrap:wrap;}
+  .delivery-row:last-child{border-bottom:none;}
+  .delivery-row .field{flex:1;min-width:110px;margin-bottom:0;}
+  .delivery-row .field:nth-child(2){flex:1.4;min-width:170px;}
+  .row-remove{flex:0 0 auto;}
+
+  table.log-table{width:100%;border-collapse:collapse;font-size:.82rem;}
+  table.log-table th,table.log-table td{
+    text-align:left;padding:8px 8px;border-bottom:1px solid var(--line);vertical-align:top;
+  }
+  table.log-table th{color:var(--ink-soft);font-weight:600;font-size:.72rem;}
+  table.log-table td.mono{white-space:nowrap;}
+
+  .filter-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
+  .filter-bar > *{flex:1;min-width:120px;}
+
+  .modal-overlay{
+    position:fixed;inset:0;background:rgba(19,30,34,.55);
+    display:flex;align-items:flex-end;justify-content:center;
+    z-index:50;
+  }
+  @media (min-width:640px){
+    .modal-overlay{align-items:center;}
+  }
+  .modal-box{
+    background:#fff;border-radius:16px 16px 0 0;
+    max-width:520px;width:100%;max-height:88vh;overflow-y:auto;
+    padding:20px;
+  }
+  @media (min-width:640px){
+    .modal-box{border-radius:16px;}
+  }
+  .modal-title{font-family:var(--font-display);font-weight:700;font-size:1.05rem;margin:0 0 14px;}
+  .modal-close-row{display:flex;justify-content:flex-end;margin-top:16px;gap:10px;}
+
+  .alert-modal .modal-box{border-top:5px solid var(--danger);}
+  .alert-icon{
+    width:46px;height:46px;border-radius:50%;background:var(--danger-bg);
+    display:flex;align-items:center;justify-content:center;margin-bottom:12px;
+  }
+  .alert-icon svg{width:24px;height:24px;stroke:var(--danger);fill:none;stroke-width:2;}
+
+  .pick-list{display:flex;flex-direction:column;gap:8px;}
+  .pick-item{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:12px 14px;border:1px solid var(--line);border-radius:var(--radius-sm);
+    background:#fff;cursor:pointer;text-align:left;font-family:var(--font-body);
+  }
+  .pick-item:active{background:var(--surface-alt);}
+
+  .toast{
+    position:fixed;left:50%;bottom:96px;transform:translateX(-50%);
+    background:var(--ink);color:#fff;padding:11px 18px;border-radius:999px;
+    font-size:.85rem;z-index:60;max-width:86%;text-align:center;
+  }
+
+  .settings-block{border-top:1px dashed var(--line);margin-top:18px;padding-top:16px;}
+  .settings-block p{font-size:.78rem;color:var(--ink-soft);margin:0 0 10px;}
+
+  .seg{display:flex;border:1px solid var(--line);border-radius:var(--radius-sm);overflow:hidden;margin-bottom:14px;background:#fff;}
+  .seg button{flex:1;padding:10px 8px;border:none;background:none;font-family:var(--font-body);font-size:.88rem;color:var(--ink-soft);cursor:pointer;}
+  .seg button.active{background:var(--primary);color:#fff;font-weight:600;}
+  .order-card{display:flex;align-items:center;gap:12px;padding:13px 14px;background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--danger);border-radius:var(--radius);margin-bottom:10px;}
+  .order-card.zero{background:var(--danger-bg);}
+  .order-main{flex:1;min-width:0;}
+  .order-code{font-family:var(--font-mono);font-size:.78rem;color:var(--ink-soft);}
+  .order-name{font-weight:700;font-size:1rem;margin:1px 0 3px;}
+  .order-stats{font-size:.78rem;color:var(--ink-soft);}
+  .order-need{text-align:right;min-width:74px;}
+  .order-need .num{font-family:var(--font-mono);font-size:1.6rem;font-weight:700;color:var(--danger);line-height:1.1;}
+  .order-need .lbl{font-size:.68rem;color:var(--ink-soft);}
+  .summary-line{font-size:.85rem;color:var(--ink-soft);margin:0 0 12px;}
+  .rec-head{background:#fff;border:1px solid var(--ink);margin-bottom:12px;}
+  .rec-head .rec-title{font-size:1.1rem;font-weight:700;text-align:center;padding:10px 8px;border-bottom:1px solid var(--ink);}
+  .rec-head table{width:100%;border-collapse:collapse;font-size:.82rem;}
+  .rec-head th,.rec-head td{border:1px solid var(--ink);padding:5px 8px;text-align:left;vertical-align:top;}
+  .rec-head th{width:22%;background:var(--surface-alt);font-weight:600;}
+  .hdr-row{display:flex;gap:8px;align-items:flex-end;margin-bottom:8px;}
+  .hdr-row .field{flex:1;min-width:0;margin-bottom:0;}
+  .print-only{display:none;}
+  /* --- タッチ操作向け --- */
+  html{touch-action:manipulation;}
+  button,.btn,.tab-btn,.pick-item,.seg button,.chip{touch-action:manipulation;-webkit-user-select:none;user-select:none;}
+  .btn{min-height:48px;}
+  .btn-sm{min-height:44px;padding:10px 14px;}
+  input[type=text],input[type=number],input[type=date],input[type=search],select,textarea{min-height:48px;font-size:1rem;}
+  .icon-btn{width:44px;height:44px;}
+  .icon-btn svg{width:20px;height:20px;}
+  .pick-item{min-height:56px;font-size:1rem;}
+  .tab-btn{padding:10px 2px 12px;font-size:.72rem;}
+  .seg button{min-height:48px;}
+  .stepper{display:flex;align-items:stretch;gap:6px;}
+  .stepper input{text-align:center;min-width:0;flex:1;font-family:var(--font-mono);font-weight:600;}
+  .stepper button{flex:0 0 52px;min-height:48px;border:1px solid var(--line);border-radius:var(--radius-sm);background:#fff;font-size:1.5rem;line-height:1;color:var(--primary);cursor:pointer;font-family:var(--font-body);}
+  .stepper button:active{background:var(--surface-alt);}
+  .pick-btn{width:100%;min-height:52px;text-align:left;padding:10px 14px;border:1px solid var(--line);border-radius:var(--radius-sm);background:#fff;font-family:var(--font-body);font-size:1rem;color:var(--ink);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;}
+  .pick-btn .ph{color:var(--ink-faint);}
+  .pick-btn .sub{display:block;font-size:.75rem;color:var(--ink-soft);}
+  .pick-btn:after{content:'▾';color:var(--ink-soft);}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;}
+  .chip{min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:999px;background:#fff;font-family:var(--font-body);font-size:.88rem;color:var(--ink);cursor:pointer;}
+  .chip:active{background:var(--surface-alt);}
+  .pick-scroll{max-height:52vh;overflow-y:auto;}
+  @page{size:A4 landscape;margin:12mm 10mm 14mm;@bottom-center{content:counter(page) " / " counter(pages);font-size:9pt;}}
+  @media print{
+    html,body{height:auto;background:#fff;}
+    #app{display:block;height:auto;max-width:none;}
+    .topbar,.tabbar,.no-print,.filter-bar,.seg,.btn-row,.summary-line,h2.section-title,#toast-root{display:none !important;}
+    #content{overflow:visible;padding:0;}
+    .card{border:none;padding:0;}
+    .print-only{display:block;}
+    table.log-table{font-size:8.5pt;}
+    table.log-table th,table.log-table td{border:1px solid #444;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="topbar-title">試薬在庫管理</div>
+    <div class="topbar-sub" id="clock"></div>
+  </header>
+  <main id="content"></main>
+  <nav class="tabbar" id="tabbar">
+    <button class="tab-btn" data-tab="use">
+      <svg viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="10" rx="2"></rect><path d="M16 10l5-3v10l-5-3"></path></svg>
+      使用
+    </button>
+    <button class="tab-btn" data-tab="delivery">
+      <svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5 9 5 9-5z"></path><path d="M3 8v8l9 5 9-5V8"></path><path d="M12 13v8"></path></svg>
+      納品登録
+    </button>
+    <button class="tab-btn" data-tab="inventory">
+      <svg viewBox="0 0 24 24"><path d="M4 5h16"></path><path d="M4 12h16"></path><path d="M4 19h10"></path></svg>
+      在庫一覧
+    </button>
+    <button class="tab-btn" data-tab="order">
+      <svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"></rect><path d="M9 4V3h6v1"></path><path d="M9 11h6M9 15h6"></path></svg>
+      発注
+    </button>
+    <button class="tab-btn" data-tab="master">
+      <svg viewBox="0 0 24 24"><path d="M20.6 13.4L12 22l-9-9 8.6-8.6H20a1 1 0 0 1 1 1v8z"></path><circle cx="15.5" cy="7.5" r="1.2"></circle></svg>
+      試薬マスタ
+    </button>
+    <button class="tab-btn" data-tab="logs">
+      <svg viewBox="0 0 24 24"><path d="M9 3h6a1 1 0 0 1 1 1v1H8V4a1 1 0 0 1 1-1z"></path><rect x="6" y="5" width="12" height="16" rx="1.5"></rect><path d="M9 11h6M9 15h4"></path></svg>
+      操作ログ
+    </button>
+  </nav>
+</div>
+<div id="modal-root"></div>
+<div id="toast-root"></div>
+
+<script>
+/* =========================================================
+   IndexedDB helpers
+========================================================= */
+const DB_NAME = 'reagentInventoryDB';
+const DB_VERSION = 1;
+let _dbPromise = null;
+
+function getDB() {
+  if (_dbPromise) return _dbPromise;
+  _dbPromise = new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains('reagents')) {
+        const s = db.createObjectStore('reagents', { keyPath: 'id', autoIncrement: true });
+        s.createIndex('name', 'name', { unique: false });
+      }
+      if (!db.objectStoreNames.contains('lots')) {
+        const s = db.createObjectStore('lots', { keyPath: 'id', autoIncrement: true });
+        s.createIndex('reagentId', 'reagentId', { unique: false });
+      }
+      if (!db.objectStoreNames.contains('logs')) {
+        const s = db.createObjectStore('logs', { keyPath: 'id', autoIncrement: true });
+        s.createIndex('timestamp', 'timestamp', { unique: false });
+      }
+    };
+    req.onsuccess = (e) => resolve(e.target.result);
+    req.onerror = (e) => reject(e.target.error);
+  });
+  return _dbPromise;
+}
+
+async function dbGetAll(store) {
+  const db = await getDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readonly');
+    const req = tx.objectStore(store).getAll();
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function dbGet(store, id) {
+  const db = await getDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readonly');
+    const req = tx.objectStore(store).get(id);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function dbAdd(store, obj) {
+  const db = await getDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readwrite');
+    const req = tx.objectStore(store).add(obj);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function dbPut(store, obj) {
+  const db = await getDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readwrite');
+    const req = tx.objectStore(store).put(obj);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function dbDelete(store, id) {
+  const db = await getDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readwrite');
+    const req = tx.objectStore(store).delete(id);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+async function clearStore(store) {
+  const db = await getDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readwrite');
+    tx.objectStore(store).clear();
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function addLog(type, reagentName, lotNumber, detail, note, extra) {
+  await dbAdd('logs', {
+    timestamp: new Date().toISOString(),
+    type,
+    reagentName: reagentName || '',
+    lotNumber: lotNumber || '',
+    detail: detail || '',
+    note: note || '',
+    ...(extra || {})
+  });
+  scheduleAutoBackup();
+}
+
+/* =========================================================
+   Utilities
+========================================================= */
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({
+    '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+  }[c]));
+}
+function localDateOf(d) {
+  const t = (d instanceof Date) ? d : new Date(d);
+  const y = t.getFullYear(), m = String(t.getMonth()+1).padStart(2,'0'), day = String(t.getDate()).padStart(2,'0');
+  return `${y}-${m}-${day}`;
+}
+function todayStr() { return localDateOf(new Date()); }
+function nowStamp() {
+  const t = new Date(), p = (n) => String(n).padStart(2,'0');
+  return `${t.getFullYear()}${p(t.getMonth()+1)}${p(t.getDate())}_${p(t.getHours())}${p(t.getMinutes())}`;
+}
+function fmtDateTime(iso) {
+  const d = new Date(iso);
+  return d.toLocaleString('ja-JP', { year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit' });
+}
+function fmtDate(s) {
+  if (!s) return '—';
+  return s;
+}
+function daysUntil(dateStr) {
+  if (!dateStr) return Infinity;
+  const target = new Date(dateStr + 'T00:00:00');
+  const now = new Date();
+  now.setHours(0,0,0,0);
+  return Math.round((target - now) / 86400000);
+}
+function showToast(msg) {
+  const root = document.getElementById('toast-root');
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  root.appendChild(el);
+  setTimeout(() => el.remove(), 2600);
+}
+function openModal(html, opts) {
+  opts = opts || {};
+  const root = document.getElementById('modal-root');
+  root.innerHTML = `<div class="modal-overlay ${opts.alert ? 'alert-modal' : ''}" id="modal-overlay"><div class="modal-box">${html}</div></div>`;
+  const overlay = document.getElementById('modal-overlay');
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay && !opts.persistent) closeModal();
+  });
+}
+function closeModal() {
+  document.getElementById('modal-root').innerHTML = '';
+}
+function csvDownload(filename, headerRow, rows, preamble) {
+  const all = [...(preamble || []), headerRow, ...rows];
+  const csv = all.map(r => r.map(v => `"${String(v ?? '').replace(/"/g,'""')}"`).join(',')).join('\r\n');
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+
+/* =========================================================
+   GS1-128 barcode parsing (best effort — verify against
+   real reagent boxes and refine AI list as needed)
+========================================================= */
+function parseGS1(raw) {
+  const GS = '\u001d';
+  const text = String(raw);
+  const result = { gtin: null, lot: null, expiry: null, raw: text, recognized: false };
+  let i = 0;
+  let matchedAny = false;
+  while (i < text.length - 1) {
+    const ai = text.substr(i, 2);
+    if (ai === '01' && /^\d{14}/.test(text.substr(i + 2, 14))) {
+      result.gtin = text.substr(i + 2, 14);
+      i += 16;
+      matchedAny = true;
+    } else if (ai === '17' && /^\d{6}/.test(text.substr(i + 2, 6))) {
+      const ymd = text.substr(i + 2, 6);
+      const yyyy = 2000 + parseInt(ymd.substr(0, 2), 10);
+      const mm = ymd.substr(2, 2);
+      let dd = ymd.substr(4, 2);
+      if (dd === '00') dd = '01';
+      result.expiry = `${yyyy}-${mm}-${dd}`;
+      i += 8;
+      matchedAny = true;
+    } else if (ai === '10') {
+      const rest = text.substr(i + 2);
+      const gsIdx = rest.indexOf(GS);
+      const lot = gsIdx === -1 ? rest : rest.substr(0, gsIdx);
+      result.lot = lot;
+      i += 2 + lot.length + (gsIdx === -1 ? 0 : 1);
+      matchedAny = true;
+    } else {
+      break;
+    }
+  }
+  result.recognized = matchedAny;
+  return result;
+}
+
+/* =========================================================
+   App state / navigation
+========================================================= */
+let currentTab = 'use';
+const TAB_RENDERERS = {
+  use: renderUseTab,
+  delivery: renderDeliveryTab,
+  inventory: renderInventoryTab,
+  order: renderOrderTab,
+  master: renderMasterTab,
+  logs: renderLogsTab
+};
+
+function setTab(tab) {
+  if (scanning) stopScanning();
+  currentTab = tab;
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.tab === tab);
+  });
+  TAB_RENDERERS[tab]();
+}
+
+document.getElementById('tabbar').addEventListener('click', (e) => {
+  const btn = e.target.closest('.tab-btn');
+  if (btn) setTab(btn.dataset.tab);
+});
+
+function tickClock() {
+  const el = document.getElementById('clock');
+  const now = new Date();
+  el.textContent = now.toLocaleString('ja-JP', { month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit' });
+}
+setInterval(tickClock, 1000 * 30);
+tickClock();
+
+
+/* =========================================================
+   タッチ操作用の部品
+========================================================= */
+function stepperHtml(inputHtml) {
+  return `<div class="stepper"><button type="button" data-step="-1" aria-label="減らす">－</button>${inputHtml}<button type="button" data-step="1" aria-label="増やす">＋</button></div>`;
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-step]');
+  if (!b) return;
+  const input = b.parentElement.querySelector('input');
+  if (!input) return;
+  const step = Number(b.dataset.step);
+  const min = input.min === '' ? 0 : Number(input.min);
+  const cur = input.value === '' ? null : Number(input.value);
+  let next;
+  if (cur === null) next = step > 0 ? Math.max(min, 1) : null;
+  else next = Math.max(min, cur + step);
+  input.value = next === null ? '' : String(next);
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+});
+
+/* 試薬をタップで選ぶ（検索つき） */
+function openReagentPicker(reagents, onPick) {
+  const sorted = [...reagents].sort((a, b) => a.name.localeCompare(b.name, 'ja'));
+  openModal(`
+    <div class="modal-title">試薬を選択</div>
+    <div class="field"><input type="search" id="rp-search" placeholder="試薬名・医療材料コードで絞り込み" autocomplete="off"></div>
+    <div class="pick-list pick-scroll" id="rp-list"></div>
+    <div class="modal-close-row"><button class="btn" data-action="cancel">閉じる</button></div>
+  `);
+  const draw = () => {
+    const q = document.getElementById('rp-search').value.trim().toLowerCase();
+    const list = sorted.filter(r => !q || r.name.toLowerCase().includes(q) || (r.materialCode || '').toLowerCase().includes(q));
+    document.getElementById('rp-list').innerHTML = list.length === 0
+      ? '<div class="empty-state" style="padding:20px;">該当する試薬がありません。</div>'
+      : list.map(r => `<button type="button" class="pick-item" data-rid="${r.id}"><span><strong>${escapeHtml(r.name)}</strong>${r.materialCode ? `<br><span class="mono" style="font-size:.75rem;color:var(--ink-soft);">${escapeHtml(r.materialCode)}</span>` : ''}</span></button>`).join('');
+    document.querySelectorAll('#rp-list [data-rid]').forEach(b => b.addEventListener('click', () => {
+      const r = sorted.find(x => x.id === Number(b.dataset.rid));
+      closeModal();
+      onPick(r);
+    }));
+  };
+  document.getElementById('rp-search').addEventListener('input', draw);
+  document.querySelector('[data-action="cancel"]').addEventListener('click', closeModal);
+  draw();
+}
+
+/* 期間のワンタップ入力 */
+function periodChipsHtml() {
+  return `<div class="chips">
+    <button type="button" class="chip" data-period="thismonth">今月</button>
+    <button type="button" class="chip" data-period="lastmonth">先月</button>
+    <button type="button" class="chip" data-period="last30">過去30日</button>
+    <button type="button" class="chip" data-period="thisfy">今年度</button>
+    <button type="button" class="chip" data-period="all">期間を解除</button>
+  </div>`;
+}
+function periodRange(kind) {
+  const now = new Date(), y = now.getFullYear(), m = now.getMonth();
+  const d = (yy, mm, dd) => localDateOf(new Date(yy, mm, dd));
+  if (kind === 'thismonth') return [d(y, m, 1), d(y, m + 1, 0)];
+  if (kind === 'lastmonth') return [d(y, m - 1, 1), d(y, m, 0)];
+  if (kind === 'last30') return [d(y, m, now.getDate() - 29), d(y, m, now.getDate())];
+  if (kind === 'thisfy') { const fy = m >= 3 ? y : y - 1; return [d(fy, 3, 1), d(fy + 1, 2, 31)]; }
+  return ['', ''];
+}
+function bindPeriodChips(fromId, toId) {
+  document.querySelectorAll('[data-period]').forEach(b => b.addEventListener('click', () => {
+    const [f, t] = periodRange(b.dataset.period);
+    document.getElementById(fromId).value = f;
+    const toEl = document.getElementById(toId);
+    toEl.value = t;
+    toEl.dispatchEvent(new Event('change'));
+  }));
+}
+
+/* =========================================================
+   Tab: 使用（バーコードスキャン / 手動）
+========================================================= */
+let codeReader = null;
+let scanning = false;
+let manualMode = false;
+
+async function renderUseTab() {
+  const content = document.getElementById('content');
+  content.innerHTML = `
+    <h2 class="section-title">試薬を使用する</h2>
+    <div class="scan-frame" id="scan-frame">
+      <p style="margin:0 0 14px;color:var(--ink-soft);font-size:.88rem;">箱のバーコードを読み取ると、在庫が自動で1つ減ります。</p>
+      <button class="btn btn-primary btn-block" data-action="start-scan">スキャン開始</button>
+      <button class="btn-ghost" data-action="toggle-manual" style="margin-top:10px;">バーコードが読めない場合は手動で選択</button>
+    </div>
+    <div id="manual-area"></div>
+    <div id="use-result"></div>
+    <div id="backup-reminder"></div>
+  `;
+  const dAgo = backupDaysAgo();
+  if (dAgo === null || dAgo >= 7) {
+    const rem = content.querySelector('#backup-reminder');
+    rem.innerHTML = `<div class="card" style="border-color:var(--warn-line);background:var(--warn-bg);margin-top:14px;font-size:.85rem;">
+      ${dAgo === null ? 'まだバックアップが保存されていません。' : '最後のバックアップから ' + dAgo + ' 日経過しています。'}
+      「試薬マスタ」タブからバックアップを保存してください。</div>`;
+  }
+  content.querySelector('[data-action="start-scan"]').addEventListener('click', startScanning);
+  content.querySelector('[data-action="toggle-manual"]').addEventListener('click', toggleManualUse);
+  if (manualMode) await renderManualUseArea();
+}
+
+async function toggleManualUse() {
+  manualMode = !manualMode;
+  if (manualMode) {
+    await renderManualUseArea();
+  } else {
+    document.getElementById('manual-area').innerHTML = '';
+  }
+}
+
+let manualReagentId = null;
+async function renderManualUseArea() {
+  const reagents = (await dbGetAll('reagents')).filter(r => r.active !== false);
+  const area = document.getElementById('manual-area');
+  if (!area) return;
+  const sel = reagents.find(r => r.id === manualReagentId);
+  area.innerHTML = `
+    <div class="card">
+      <div class="field">
+        <label>試薬</label>
+        <button type="button" class="pick-btn" id="manual-reagent-btn">${sel ? `<span><strong>${escapeHtml(sel.name)}</strong>${sel.materialCode ? `<span class="sub mono">${escapeHtml(sel.materialCode)}</span>` : ''}</span>` : '<span class="ph">タップして試薬を選択</span>'}</button>
+      </div>
+      <div id="manual-lot-area"></div>
+    </div>
+  `;
+  document.getElementById('manual-reagent-btn').addEventListener('click', () => {
+    openReagentPicker(reagents, (r) => { manualReagentId = r.id; renderManualUseArea(); });
+  });
+  if (sel) await showManualLots(sel.id);
+}
+
+async function showManualLots(id) {
+  const lots = (await dbGetAll('lots')).filter(l => l.reagentId === id && l.quantity > 0);
+  const lotArea = document.getElementById('manual-lot-area');
+  if (!lotArea) return;
+  if (lots.length === 0) {
+    lotArea.innerHTML = `<p style="color:var(--ink-soft);font-size:.85rem;">在庫のあるLotがありません。</p>`;
+    return;
+  }
+  lotArea.innerHTML = `
+    <label>使用するLotをタップ（在庫が1つ減ります）</label>
+    <div class="pick-list">
+      ${lots.map(l => `
+        <button type="button" class="pick-item" data-manual-use-lot="${l.id}">
+          <span class="mono">${escapeHtml(l.lotNumber)}</span>
+          <span>残 ${l.quantity} ／ 期限 ${fmtDate(l.expiryDate)}</span>
+        </button>
+      `).join('')}
+    </div>
+  `;
+  lotArea.querySelectorAll('[data-manual-use-lot]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      const lotId = Number(btn.dataset.manualUseLot);
+      const lot = await dbGet('lots', lotId);
+      const reagent = await dbGet('reagents', lot.reagentId);
+      manualReagentId = null;
+      await decrementLot(reagent, lot);
+      await renderManualUseArea();
+    });
+  });
+}
+
+async function startScanning() {
+  if (typeof ZXing === 'undefined') {
+    showToast('バーコード読み取りライブラリを読み込めませんでした。通信環境をご確認ください。');
+    return;
+  }
+  const frame = document.getElementById('scan-frame');
+  frame.innerHTML = `
+    <video id="scan-video" playsinline muted></video>
+    <div class="btn-row" style="justify-content:center;margin-top:12px;">
+      <button class="btn" data-action="stop-scan">スキャン停止</button>
+    </div>
+    <p id="scan-status" style="margin-top:10px;color:var(--ink-soft);font-size:.82rem;">カメラを起動しています…</p>
+  `;
+  frame.querySelector('[data-action="stop-scan"]').addEventListener('click', () => {
+    stopScanning();
+    renderUseTab();
+  });
+  try {
+    codeReader = new ZXing.BrowserMultiFormatReader();
+    scanning = true;
+    const constraints = {
+      audio: false,
+      video: {
+        facingMode: { ideal: 'environment' },
+        width: { ideal: 1280 },
+        height: { ideal: 720 }
+      }
+    };
+    await codeReader.decodeFromConstraints(constraints, 'scan-video', (result, err) => {
+      if (result && scanning) {
+        onScanResult(result.getText());
+      }
+    });
+    tryContinuousFocus();
+    const status = document.getElementById('scan-status');
+    if (status) status.textContent = 'バーコードを枠内に映してください。';
+  } catch (e) {
+    if (e && (e.name === 'NotAllowedError' || e.name === 'PermissionDeniedError')) {
+      showCameraBlockedModal();
+    } else if (e && e.name === 'NotFoundError') {
+      showToast('カメラが見つかりませんでした。端末にカメラがあるか確認してください。');
+    } else {
+      showToast('カメラを起動できませんでした: ' + (e && e.message ? e.message : e));
+    }
+    stopScanning();
+    renderUseTab();
+  }
+}
+
+function showCameraBlockedModal() {
+  openModal(`
+    <div class="modal-title">カメラの使用が許可されていません</div>
+    <p style="font-size:.88rem;">以前このページでカメラを拒否したか、ブラウザの設定でブロックされている可能性があります。次の手順で確認してください。</p>
+    <ol style="font-size:.85rem;padding-left:20px;line-height:1.7;">
+      <li>アドレスバー左側のアイコン（鍵マークまたは「i」マーク）をタップ</li>
+      <li>「サイトの設定」または「権限」を開く</li>
+      <li>「カメラ」を「許可」に変更</li>
+      <li>ページを再読み込みして、もう一度「スキャン開始」を押す</li>
+    </ol>
+    <div class="modal-close-row">
+      <button class="btn btn-primary" data-action="ok">閉じる</button>
+    </div>
+  `);
+  document.querySelector('[data-action="ok"]').addEventListener('click', closeModal);
+}
+
+function stopScanning() {
+  if (codeReader) {
+    try { codeReader.reset(); } catch (e) {}
+    codeReader = null;
+  }
+  scanning = false;
+}
+
+async function onScanResult(text) {
+  stopScanning();
+  const gs1 = parseGS1(text);
+  const reagents = await dbGetAll('reagents');
+  let reagent = null;
+  if (gs1.gtin) reagent = reagents.find(r => r.barcode === gs1.gtin);
+  if (!reagent) reagent = reagents.find(r => r.barcode === text);
+
+  if (!reagent) {
+    showUnregisteredBarcodeModal(text, gs1);
+    return;
+  }
+  const lots = (await dbGetAll('lots')).filter(l => l.reagentId === reagent.id && l.quantity > 0);
+  if (lots.length === 0) {
+    showUseResult(`<div class="scan-result dim"><strong>${escapeHtml(reagent.name)}</strong><br>在庫のあるLotがありません。納品登録を確認してください。</div>`);
+    return;
+  }
+  let targetLot = null;
+  if (gs1.lot) targetLot = lots.find(l => l.lotNumber === gs1.lot);
+  if (!targetLot) {
+    if (lots.length === 1) {
+      targetLot = lots[0];
+    } else {
+      showLotPickerModal(reagent, lots);
+      return;
+    }
+  }
+  await decrementLot(reagent, targetLot);
+}
+
+function showUseResult(html) {
+  const area = document.getElementById('use-result');
+  if (area) area.innerHTML = html;
+}
+
+function showLotPickerModal(reagent, lots) {
+  openModal(`
+    <div class="modal-title">${escapeHtml(reagent.name)} — 使用するLotを選択</div>
+    <div class="pick-list">
+      ${lots.map(l => `
+        <button type="button" class="pick-item" data-pick-lot="${l.id}">
+          <span class="mono">${escapeHtml(l.lotNumber)}</span>
+          <span>残 ${l.quantity} ／ 期限 ${fmtDate(l.expiryDate)}</span>
+        </button>
+      `).join('')}
+    </div>
+    <div class="modal-close-row">
+      <button class="btn" data-action="cancel">キャンセル</button>
+    </div>
+  `);
+  document.querySelectorAll('[data-pick-lot]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const lotId = Number(btn.dataset.pickLot);
+      const lot = await dbGet('lots', lotId);
+      closeModal();
+      await decrementLot(reagent, lot);
+    });
+  });
+  document.querySelector('[data-action="cancel"]').addEventListener('click', closeModal);
+}
+
+function showUnregisteredBarcodeModal(text, gs1) {
+  openModal(`
+    <div class="modal-title">未登録のバーコードです</div>
+    <p style="font-size:.85rem;color:var(--ink-soft);">読み取り内容: <span class="mono">${escapeHtml(text)}</span></p>
+    <p style="font-size:.85rem;">このバーコードを試薬マスタに登録しますか？（試薬マスタ画面で名称・アラート閾値を設定できます）</p>
+    <div class="modal-close-row">
+      <button class="btn" data-action="cancel">閉じる</button>
+      <button class="btn btn-primary" data-action="go-master">試薬マスタで登録</button>
+    </div>
+  `);
+  document.querySelector('[data-action="cancel"]').addEventListener('click', closeModal);
+  document.querySelector('[data-action="go-master"]').addEventListener('click', () => {
+    closeModal();
+    setTab('master');
+    document.querySelector('.tab-btn[data-tab="master"]').classList.add('active');
+    document.querySelector('.tab-btn[data-tab="use"]').classList.remove('active');
+    setTimeout(() => openNewReagentModal(text), 50);
+  });
+}
+
+async function decrementLot(reagent, lot) {
+  const before = lot.quantity;
+  const after = before - 1;
+  await dbPut('lots', { ...lot, quantity: after });
+  await addLog('使用', reagent.name, lot.lotNumber, `残数 ${before} → ${after}`, '', { reagentId: reagent.id, lotId: lot.id });
+  const allLots = await dbGetAll('lots');
+  const total = allLots.filter(l => l.reagentId === reagent.id).reduce((sum, l) => sum + l.quantity, 0);
+  const belowThreshold = total <= (reagent.threshold ?? 0);
+  showUseResult(`
+    <div class="scan-result">
+      <strong>${escapeHtml(reagent.name)}</strong><br>
+      Lot <span class="mono">${escapeHtml(lot.lotNumber)}</span> を使用しました。Lot残数: <strong>${after}</strong>（試薬の合計 ${total}）
+    </div>
+  `);
+  if (belowThreshold) {
+    showThresholdAlert(reagent, lot, total);
+  }
+}
+
+function showThresholdAlert(reagent, lot, remaining) {
+  openModal(`
+    <div class="alert-icon">
+      <svg viewBox="0 0 24 24"><path d="M12 9v4"></path><path d="M12 17h.01"></path><path d="M10.3 3.86l-8.2 14.2A1 1 0 0 0 3 19.5h18a1 1 0 0 0 .9-1.44l-8.2-14.2a1 1 0 0 0-1.8 0z"></path></svg>
+    </div>
+    <div class="modal-title">残数が設定値以下になりました</div>
+    <p style="font-size:.92rem;margin:0 0 4px;"><strong>${escapeHtml(reagent.name)}</strong></p>
+    <p style="font-size:.85rem;color:var(--ink-soft);margin:0 0 14px;">合計残数 ${remaining}（設定閾値 ${reagent.threshold ?? 0}）${reagent.par ? ` ／ 定数 ${reagent.par}` : ''}<br>「発注」タブで発注が必要な試薬を確認できます。</p>
+    <div class="modal-close-row">
+      <button class="btn btn-primary" data-action="ok">確認しました</button>
+    </div>
+  `, { alert: true });
+  document.querySelector('[data-action="ok"]').addEventListener('click', closeModal);
+}
+
+/* =========================================================
+   Tab: 納品登録
+========================================================= */
+let deliveryRows = [];
+let deliveryReagentId = null;
+let deliveryRowSeq = 0;
+
+function newDeliveryRow() {
+  deliveryRowSeq += 1;
+  return { rowId: deliveryRowSeq, lotNumber: '', quantity: '', expiryDate: '' };
+}
+
+async function renderDeliveryTab() {
+  if (deliveryRows.length === 0) deliveryRows = [newDeliveryRow()];
+  const reagents = (await dbGetAll('reagents')).filter(r => r.active !== false).sort((a,b) => a.name.localeCompare(b.name, 'ja'));
+  const content = document.getElementById('content');
+  content.innerHTML = `
+    <h2 class="section-title">納品登録</h2>
+    <div class="card">
+      <div class="field">
+        <label>試薬</label>
+        <button type="button" class="pick-btn" id="delivery-reagent-btn">${(() => { const sel = reagents.find(r => r.id === deliveryReagentId); return sel ? `<span><strong>${escapeHtml(sel.name)}</strong>${sel.materialCode ? `<span class="sub mono">${escapeHtml(sel.materialCode)}</span>` : ''}</span>` : '<span class="ph">タップして試薬を選択</span>'; })()}</button>
+      </div>
+      <button type="button" class="btn-ghost" data-action="open-new-reagent-modal" style="margin-bottom:14px;">＋ 新規試薬を追加</button>
+
+      <div class="field">
+        <label>納品日</label>
+        <input type="date" id="delivery-date" value="${todayStr()}">
+      </div>
+
+      <label>Lot ／ 個数 ／ 有効期限（発注カード1枚分。複数Lotある場合は行を追加）</label>
+      <div class="delivery-rows" id="delivery-rows"></div>
+      <button type="button" class="btn btn-sm" data-action="add-row">＋ 行を追加</button>
+
+      <div style="margin-top:18px;">
+        <button type="button" class="btn btn-primary btn-block" data-action="delivery-submit">登録する</button>
+      </div>
+    </div>
+  `;
+  renderDeliveryRows();
+
+  content.querySelector('#delivery-reagent-btn').addEventListener('click', () => {
+    openReagentPicker(reagents, (r) => { deliveryReagentId = r.id; renderDeliveryTab(); });
+  });
+  content.querySelector('[data-action="open-new-reagent-modal"]').addEventListener('click', () => openNewReagentModal());
+  content.querySelector('[data-action="add-row"]').addEventListener('click', () => {
+    deliveryRows.push(newDeliveryRow());
+    renderDeliveryRows();
+  });
+  content.querySelector('[data-action="delivery-submit"]').addEventListener('click', submitDelivery);
+}
+
+function renderDeliveryRows() {
+  const wrap = document.getElementById('delivery-rows');
+  wrap.innerHTML = deliveryRows.map(row => `
+    <div class="delivery-row" data-row-id="${row.rowId}">
+      <div class="field">
+        <label>Lot番号</label>
+        <input type="text" class="mono" data-field="lotNumber" value="${escapeHtml(row.lotNumber)}" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      </div>
+      <div class="field">
+        <label>個数</label>
+        ${stepperHtml(`<input type="number" min="0" inputmode="numeric" data-field="quantity" value="${escapeHtml(row.quantity)}">`)}
+      </div>
+      <div class="field">
+        <label>有効期限</label>
+        <input type="date" data-field="expiryDate" value="${escapeHtml(row.expiryDate)}">
+      </div>
+      <button type="button" class="icon-btn row-remove" data-action="remove-row" ${deliveryRows.length <= 1 ? 'disabled' : ''}>
+        <svg viewBox="0 0 24 24"><path d="M4 7h16"></path><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"></path></svg>
+      </button>
+    </div>
+  `).join('');
+
+  wrap.querySelectorAll('.delivery-row').forEach(rowEl => {
+    const rowId = Number(rowEl.dataset.rowId);
+    const row = deliveryRows.find(r => r.rowId === rowId);
+    rowEl.querySelectorAll('[data-field]').forEach(input => {
+      input.addEventListener('input', () => {
+        row[input.dataset.field] = input.value;
+      });
+    });
+    const removeBtn = rowEl.querySelector('[data-action="remove-row"]');
+    removeBtn.addEventListener('click', () => {
+      deliveryRows = deliveryRows.filter(r => r.rowId !== rowId);
+      renderDeliveryRows();
+    });
+  });
+}
+
+async function submitDelivery() {
+  const reagentId = Number(deliveryReagentId);
+  const deliveryDate = document.getElementById('delivery-date').value;
+  if (!reagentId) { showToast('試薬を選択してください'); return; }
+  const validRows = deliveryRows.filter(r => r.lotNumber.trim() && Number(r.quantity) > 0);
+  if (validRows.length === 0) { showToast('Lot番号と個数を入力してください'); return; }
+
+  const reagent = await dbGet('reagents', reagentId);
+  for (const row of validRows) {
+    await dbAdd('lots', {
+      reagentId,
+      lotNumber: row.lotNumber.trim(),
+      quantity: Number(row.quantity),
+      initialQuantity: Number(row.quantity),
+      expiryDate: row.expiryDate || '',
+      deliveryDate: deliveryDate || todayStr()
+    });
+    await addLog('納品登録', reagent.name, row.lotNumber.trim(), `個数 ${row.quantity}／期限 ${row.expiryDate || '未設定'}`);
+  }
+  showToast(`${reagent.name} を ${validRows.length} Lot 登録しました`);
+  deliveryRows = [newDeliveryRow()];
+  deliveryReagentId = null;
+  renderDeliveryTab();
+}
+
+/* =========================================================
+   Tab: 在庫一覧
+========================================================= */
+async function renderInventoryTab() {
+  const reagents = (await dbGetAll('reagents')).sort((a,b) => a.name.localeCompare(b.name, 'ja'));
+  const lots = await dbGetAll('lots');
+  const content = document.getElementById('content');
+
+  if (reagents.length === 0) {
+    content.innerHTML = `
+      <h2 class="section-title">在庫一覧</h2>
+      <div class="empty-state">まだ試薬が登録されていません。<br>「納品登録」または「試薬マスタ」から追加してください。</div>
+    `;
+    return;
+  }
+
+  const cards = reagents.map(reagent => {
+    const reagentLots = lots.filter(l => l.reagentId === reagent.id).sort((a,b) => (a.expiryDate||'').localeCompare(b.expiryDate||''));
+    const total = reagentLots.reduce((sum, l) => sum + l.quantity, 0);
+    const isAlert = total <= (reagent.threshold ?? 0);
+    const lotRows = reagentLots.length === 0
+      ? `<div class="lot-row"><span style="color:var(--ink-faint);font-size:.85rem;">在庫Lotなし</span></div>`
+      : reagentLots.map(lot => {
+          const dLeft = daysUntil(lot.expiryDate);
+          const isLow = lot.quantity <= 0;
+          const isNear = lot.expiryDate && dLeft <= 90 && dLeft >= 0;
+          const isExpired = lot.expiryDate && dLeft < 0;
+          let rowClass = '';
+          if (isLow || isExpired) rowClass = 'danger';
+          else if (isNear) rowClass = 'warn';
+          return `
+            <div class="lot-row ${rowClass}">
+              <div class="lot-main">
+                <span class="lot-num">${escapeHtml(lot.lotNumber)}</span>
+                ${isLow ? '<span class="tag tag-danger">残数0</span>' : ''}
+                ${isExpired ? '<span class="tag tag-danger">期限切れ</span>' : (isNear ? '<span class="tag tag-warn">期限間近</span>' : '')}
+                <div class="lot-meta">期限 ${fmtDate(lot.expiryDate)} ／ 納品 ${fmtDate(lot.deliveryDate)}</div>
+              </div>
+              <div class="lot-qty">${lot.quantity}</div>
+              <div class="lot-actions">
+                <button class="icon-btn" data-action="restore-lot" data-id="${lot.id}" title="+1（戻す）">
+                  <svg viewBox="0 0 24 24"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>
+                </button>
+                <button class="icon-btn" data-action="edit-lot" data-id="${lot.id}" title="編集">
+                  <svg viewBox="0 0 24 24"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"></path></svg>
+                </button>
+                <button class="icon-btn" data-action="delete-lot" data-id="${lot.id}" title="削除">
+                  <svg viewBox="0 0 24 24"><path d="M4 7h16"></path><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"></path></svg>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+    return `
+      <div class="reagent-card">
+        <div class="reagent-head">
+          <div>
+            <div class="reagent-name">${escapeHtml(reagent.name)}</div>
+            ${reagent.materialCode ? `<div class="order-code">${escapeHtml(reagent.materialCode)}</div>` : ''}
+          </div>
+          <div class="reagent-total ${isAlert ? 'alert' : ''}">合計 ${total}（閾値 ${reagent.threshold ?? 0}${reagent.par ? ' ／ 定数 ' + reagent.par : ''}）</div>
+        </div>
+        ${lotRows}
+      </div>
+    `;
+  }).join('');
+
+  content.innerHTML = `
+    <h2 class="section-title">在庫一覧</h2>
+    <div class="btn-row" style="margin-bottom:14px;">
+      <button class="btn btn-sm" data-action="export-inventory-csv">CSVエクスポート</button>
+    </div>
+    ${cards}
+  `;
+
+  content.querySelector('[data-action="export-inventory-csv"]').addEventListener('click', exportInventoryCSV);
+  content.querySelectorAll('[data-action="restore-lot"]').forEach(btn => btn.addEventListener('click', () => restoreLot(Number(btn.dataset.id))));
+  content.querySelectorAll('[data-action="edit-lot"]').forEach(btn => btn.addEventListener('click', () => openEditLotModal(Number(btn.dataset.id))));
+  content.querySelectorAll('[data-action="delete-lot"]').forEach(btn => btn.addEventListener('click', () => confirmDeleteLot(Number(btn.dataset.id))));
+}
+
+async function restoreLot(lotId) {
+  const lot = await dbGet('lots', lotId);
+  const reagent = await dbGet('reagents', lot.reagentId);
+  const before = lot.quantity;
+  const after = before + 1;
+  await dbPut('lots', { ...lot, quantity: after });
+  await addLog('個数修正', reagent.name, lot.lotNumber, `残数 ${before} → ${after}（+1復旧）`, '', { reagentId: reagent.id, lotId: lot.id, restore: true });
+  showToast(`${reagent.name} Lot ${lot.lotNumber} を +1 しました`);
+  renderInventoryTab();
+}
+
+function openEditLotModal(lotId) {
+  dbGet('lots', lotId).then(async (lot) => {
+    const reagent = await dbGet('reagents', lot.reagentId);
+    openModal(`
+      <div class="modal-title">${escapeHtml(reagent.name)} — Lot編集</div>
+      <div class="field">
+        <label>Lot番号</label>
+        <input type="text" class="mono" id="edit-lot-number" value="${escapeHtml(lot.lotNumber)}">
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>個数</label>
+          ${stepperHtml(`<input type="number" min="0" inputmode="numeric" id="edit-lot-qty" value="${lot.quantity}">`)}
+        </div>
+        <div class="field">
+          <label>有効期限</label>
+          <input type="date" id="edit-lot-expiry" value="${lot.expiryDate || ''}">
+        </div>
+      </div>
+      <div class="field">
+        <label>修正理由（任意）</label>
+        <input type="text" id="edit-lot-note" placeholder="例：入力ミスの訂正">
+      </div>
+      <div class="modal-close-row">
+        <button class="btn" data-action="cancel">キャンセル</button>
+        <button class="btn btn-primary" data-action="save">保存</button>
+      </div>
+    `);
+    document.querySelector('[data-action="cancel"]').addEventListener('click', closeModal);
+    document.querySelector('[data-action="save"]').addEventListener('click', async () => {
+      const newLotNumber = document.getElementById('edit-lot-number').value.trim();
+      const newQty = Number(document.getElementById('edit-lot-qty').value);
+      const newExpiry = document.getElementById('edit-lot-expiry').value;
+      const note = document.getElementById('edit-lot-note').value.trim();
+      const changes = [];
+      if (newLotNumber !== lot.lotNumber) changes.push(`Lot ${lot.lotNumber}→${newLotNumber}`);
+      if (newQty !== lot.quantity) changes.push(`個数 ${lot.quantity}→${newQty}`);
+      if (newExpiry !== (lot.expiryDate || '')) changes.push(`期限 ${lot.expiryDate || '未設定'}→${newExpiry || '未設定'}`);
+      await dbPut('lots', { ...lot, lotNumber: newLotNumber, quantity: newQty, expiryDate: newExpiry });
+      await addLog('Lot編集', reagent.name, newLotNumber, changes.join('／') || '変更なし', note);
+      closeModal();
+      renderInventoryTab();
+    });
+  });
+}
+
+function confirmDeleteLot(lotId) {
+  dbGet('lots', lotId).then(async (lot) => {
+    const reagent = await dbGet('reagents', lot.reagentId);
+    openModal(`
+      <div class="modal-title">Lotを削除しますか</div>
+      <p style="font-size:.9rem;">${escapeHtml(reagent.name)} — Lot <span class="mono">${escapeHtml(lot.lotNumber)}</span>（残数 ${lot.quantity}）を削除します。この操作は取り消せません。</p>
+      <div class="modal-close-row">
+        <button class="btn" data-action="cancel">キャンセル</button>
+        <button class="btn btn-danger" data-action="confirm">削除する</button>
+      </div>
+    `);
+    document.querySelector('[data-action="cancel"]').addEventListener('click', closeModal);
+    document.querySelector('[data-action="confirm"]').addEventListener('click', async () => {
+      await dbDelete('lots', lotId);
+      await addLog('Lot削除', reagent.name, lot.lotNumber, `残数 ${lot.quantity} のLotを削除`);
+      closeModal();
+      renderInventoryTab();
+    });
+  });
+}
+
+async function exportInventoryCSV() {
+  const reagents = await dbGetAll('reagents');
+  const lots = await dbGetAll('lots');
+  const rMap = Object.fromEntries(reagents.map(r => [r.id, r]));
+  const rows = lots.map(l => [
+    rMap[l.reagentId]?.name || '', rMap[l.reagentId]?.materialCode || '', l.lotNumber, l.quantity, l.expiryDate || '', l.deliveryDate || ''
+  ]);
+  csvDownload(`inventory_${todayStr()}.csv`, ['試薬名','医療材料コード','Lot番号','残数','有効期限','納品日'], rows);
+}
+
+/* =========================================================
+   Tab: 試薬マスタ管理
+========================================================= */
+async function renderMasterTab() {
+  const reagents = (await dbGetAll('reagents')).sort((a,b) => a.name.localeCompare(b.name, 'ja'));
+  const lots = await dbGetAll('lots');
+  const content = document.getElementById('content');
+
+  const rows = reagents.map(r => {
+    const lotCount = lots.filter(l => l.reagentId === r.id).length;
+    return `
+      <div class="reagent-card">
+        <div class="reagent-head">
+          <div>
+            <div class="reagent-name">${escapeHtml(r.name)}${r.active === false ? ' <span class="tag tag-warn">無効</span>' : ''}</div>
+            <div class="lot-meta">${r.materialCode ? `医療材料コード <span class="mono">${escapeHtml(r.materialCode)}</span> ／ ` : '<span style="color:var(--warn)">医療材料コード未設定</span> ／ '}閾値 ${r.threshold ?? 0} ／ 定数 ${r.par ? r.par : '未設定'} ／ バーコード ${r.barcode ? `<span class="mono">${escapeHtml(r.barcode)}</span>` : '未設定'} ／ 登録Lot数 ${lotCount}</div>
+          </div>
+          <div class="lot-actions">
+            <button class="icon-btn" data-action="edit-reagent" data-id="${r.id}" title="編集">
+              <svg viewBox="0 0 24 24"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"></path></svg>
+            </button>
+            <button class="icon-btn" data-action="delete-reagent" data-id="${r.id}" title="削除">
+              <svg viewBox="0 0 24 24"><path d="M4 7h16"></path><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"></path></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('') || `<div class="empty-state">まだ試薬が登録されていません。</div>`;
+
+  content.innerHTML = `
+    <h2 class="section-title">試薬マスタ管理</h2>
+    <button class="btn btn-primary" data-action="open-new-reagent-modal" style="margin-bottom:14px;">＋ 新規試薬を追加</button>
+    ${rows}
+    <div class="settings-block">
+      <h2 class="section-title">データのバックアップ／復元</h2>
+      <p>端末のブラウザデータが消えると在庫データも失われます。定期的にバックアップの保存をおすすめします。</p>
+      <div id="backup-status"></div>
+      <div class="field" style="margin-bottom:12px;">
+        <label style="display:flex;align-items:center;gap:8px;color:var(--ink);font-size:.88rem;">
+          <input type="checkbox" id="auto-backup-toggle" ${autoBackupEnabled() ? 'checked' : ''} style="width:auto;">
+          自動バックアップ（毎日の初回起動時と、データ変更の数分後に「ダウンロード」フォルダへ保存）
+        </label>
+      </div>
+      <div class="btn-row">
+        <button class="btn" data-action="export-backup">バックアップを保存（JSON）</button>
+        <label class="btn" style="cursor:pointer;">
+          復元する（JSONを選択）
+          <input type="file" accept="application/json" id="import-backup-file" style="display:none;">
+        </label>
+      </div>
+    </div>
+  `;
+
+  content.querySelector('[data-action="open-new-reagent-modal"]').addEventListener('click', () => openNewReagentModal());
+  content.querySelectorAll('[data-action="edit-reagent"]').forEach(btn => btn.addEventListener('click', () => openEditReagentModal(Number(btn.dataset.id))));
+  content.querySelectorAll('[data-action="delete-reagent"]').forEach(btn => btn.addEventListener('click', () => confirmDeleteReagent(Number(btn.dataset.id))));
+  backupStatusHtml().then(h => { const el = document.getElementById('backup-status'); if (el) el.innerHTML = h; });
+  content.querySelector('[data-action="export-backup"]').addEventListener('click', exportBackup);
+  content.querySelector('#auto-backup-toggle').addEventListener('change', (e) => {
+    setAutoBackupEnabled(e.target.checked);
+    showToast(e.target.checked ? '自動バックアップをオンにしました' : '自動バックアップをオフにしました');
+  });
+  content.querySelector('#import-backup-file').addEventListener('change', (e) => {
+    if (e.target.files[0]) importBackup(e.target.files[0]);
+  });
+}
+
+function openNewReagentModal(prefillBarcode) {
+  openModal(`
+    <div class="modal-title">新規試薬を追加</div>
+    <div class="field">
+      <label>試薬名</label>
+      <input type="text" id="new-reagent-name">
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>医療材料コード</label>
+        <input type="text" class="mono" id="new-reagent-code" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      </div>
+      <div class="field">
+        <label>バーコード（任意）</label>
+        <input type="text" class="mono" id="new-reagent-barcode" value="${escapeHtml(prefillBarcode || '')}">
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>アラート閾値（合計がこの数以下で警告）</label>
+        ${stepperHtml('<input type="number" min="0" inputmode="numeric" id="new-reagent-threshold" value="0">')}
+      </div>
+      <div class="field">
+        <label>定数（物流システムと同じ値）</label>
+        ${stepperHtml('<input type="number" min="0" inputmode="numeric" id="new-reagent-par" placeholder="未設定">')}
+      </div>
+    </div>
+    <div class="modal-close-row">
+      <button class="btn" data-action="cancel">キャンセル</button>
+      <button class="btn btn-primary" data-action="save">追加する</button>
+    </div>
+  `);
+  document.querySelector('[data-action="cancel"]').addEventListener('click', closeModal);
+  document.querySelector('[data-action="save"]').addEventListener('click', async () => {
+    const name = document.getElementById('new-reagent-name').value.trim();
+    const threshold = Number(document.getElementById('new-reagent-threshold').value) || 0;
+    const barcode = document.getElementById('new-reagent-barcode').value.trim();
+    if (!name) { showToast('試薬名を入力してください'); return; }
+    const materialCode = document.getElementById('new-reagent-code').value.trim();
+    const parRaw = document.getElementById('new-reagent-par').value;
+    const par = parRaw === '' ? null : Number(parRaw);
+    const id = await dbAdd('reagents', { name, threshold, barcode, materialCode, par, active: true });
+    await addLog('マスタ新規追加', name, '', `閾値 ${threshold}／定数 ${par ?? '未設定'}／医療材料コード ${materialCode || '未設定'}${barcode ? '／バーコード ' + barcode : ''}`);
+    closeModal();
+    showToast(`${name} を追加しました`);
+    if (currentTab === 'delivery') renderDeliveryTab();
+    else if (currentTab === 'use') renderUseTab();
+    else renderMasterTab();
+  });
+}
+
+function openEditReagentModal(id) {
+  dbGet('reagents', id).then((r) => {
+    openModal(`
+      <div class="modal-title">試薬を編集</div>
+      <div class="field">
+        <label>試薬名</label>
+        <input type="text" id="edit-reagent-name" value="${escapeHtml(r.name)}">
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>医療材料コード</label>
+          <input type="text" class="mono" id="edit-reagent-code" value="${escapeHtml(r.materialCode || '')}" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        </div>
+        <div class="field">
+          <label>バーコード</label>
+          <input type="text" class="mono" id="edit-reagent-barcode" value="${escapeHtml(r.barcode || '')}">
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>アラート閾値</label>
+          ${stepperHtml(`<input type="number" min="0" inputmode="numeric" id="edit-reagent-threshold" value="${r.threshold ?? 0}">`)}
+        </div>
+        <div class="field">
+          <label>定数（物流システムと同じ値）</label>
+          ${stepperHtml(`<input type="number" min="0" inputmode="numeric" id="edit-reagent-par" placeholder="未設定" value="${r.par ?? ''}">`)}
+        </div>
+      </div>
+      <div class="field">
+        <label><input type="checkbox" id="edit-reagent-active" ${r.active === false ? '' : 'checked'} style="width:auto;display:inline-block;margin-right:6px;">使用中の試薬として表示する</label>
+      </div>
+      <div class="modal-close-row">
+        <button class="btn" data-action="cancel">キャンセル</button>
+        <button class="btn btn-primary" data-action="save">保存</button>
+      </div>
+    `);
+    document.querySelector('[data-action="cancel"]').addEventListener('click', closeModal);
+    document.querySelector('[data-action="save"]').addEventListener('click', async () => {
+      const name = document.getElementById('edit-reagent-name').value.trim();
+      const threshold = Number(document.getElementById('edit-reagent-threshold').value) || 0;
+      const barcode = document.getElementById('edit-reagent-barcode').value.trim();
+      const active = document.getElementById('edit-reagent-active').checked;
+      const materialCode = document.getElementById('edit-reagent-code').value.trim();
+      const parRaw = document.getElementById('edit-reagent-par').value;
+      const par = parRaw === '' ? null : Number(parRaw);
+      const changes = [];
+      if (name !== r.name) changes.push(`名称 ${r.name}→${name}`);
+      if (threshold !== r.threshold) changes.push(`閾値 ${r.threshold}→${threshold}`);
+      if (barcode !== (r.barcode || '')) changes.push(`バーコード ${r.barcode || '未設定'}→${barcode || '未設定'}`);
+      if (materialCode !== (r.materialCode || '')) changes.push(`医療材料コード ${r.materialCode || '未設定'}→${materialCode || '未設定'}`);
+      if (par !== (r.par ?? null)) changes.push(`定数 ${r.par ?? '未設定'}→${par ?? '未設定'}`);
+      if (active !== (r.active !== false)) changes.push(active ? '有効化' : '無効化');
+      await dbPut('reagents', { ...r, name, threshold, barcode, materialCode, par, active });
+      await addLog('マスタ編集', name, '', changes.join('／') || '変更なし');
+      closeModal();
+      renderMasterTab();
+    });
+  });
+}
+
+function confirmDeleteReagent(id) {
+  Promise.all([dbGet('reagents', id), dbGetAll('lots')]).then(([r, lots]) => {
+    const relatedLots = lots.filter(l => l.reagentId === id);
+    if (relatedLots.length > 0) {
+      openModal(`
+        <div class="modal-title">削除できません</div>
+        <p style="font-size:.9rem;">${escapeHtml(r.name)} には在庫Lotが ${relatedLots.length} 件残っています。先に在庫一覧からLotを削除するか、無効化を使用してください。</p>
+        <div class="modal-close-row">
+          <button class="btn" data-action="cancel">閉じる</button>
+        </div>
+      `);
+      document.querySelector('[data-action="cancel"]').addEventListener('click', closeModal);
+      return;
+    }
+    openModal(`
+      <div class="modal-title">試薬を削除しますか</div>
+      <p style="font-size:.9rem;">${escapeHtml(r.name)} を試薬マスタから削除します。この操作は取り消せません。</p>
+      <div class="modal-close-row">
+        <button class="btn" data-action="cancel">キャンセル</button>
+        <button class="btn btn-danger" data-action="confirm">削除する</button>
+      </div>
+    `);
+    document.querySelector('[data-action="cancel"]').addEventListener('click', closeModal);
+    document.querySelector('[data-action="confirm"]').addEventListener('click', async () => {
+      await dbDelete('reagents', id);
+      await addLog('マスタ削除', r.name, '', '試薬マスタから削除');
+      closeModal();
+      renderMasterTab();
+    });
+  });
+}
+
+
+/* =========================================================
+   Tab: 発注（発注が必要な試薬の一覧）
+========================================================= */
+async function renderOrderTab() {
+  const reagents = (await dbGetAll('reagents')).filter(r => r.active !== false);
+  const lots = await dbGetAll('lots');
+  const content = document.getElementById('content');
+
+  const items = reagents.map(r => {
+    const total = lots.filter(l => l.reagentId === r.id).reduce((sum, l) => sum + l.quantity, 0);
+    const threshold = r.threshold ?? 0;
+    const par = (r.par === null || r.par === undefined || r.par === '') ? null : Number(r.par);
+    const need = (par !== null && par > total) ? par - total : null;
+    return { r, total, threshold, par, need };
+  }).filter(x => x.total <= x.threshold);
+
+  items.sort((a, b) => (a.total - a.threshold) - (b.total - b.threshold) || a.r.name.localeCompare(b.r.name, 'ja'));
+
+  const noPar = items.filter(x => x.par === null).length;
+  content.innerHTML = `
+    <h2 class="section-title">発注が必要な試薬</h2>
+    <p class="summary-line">${items.length === 0 ? '現在、発注が必要な試薬はありません。' : `${items.length} 件（残数が閾値以下の試薬）。「発注目安」は 定数 − 現在庫 です。`}${noPar ? `<br><span style="color:var(--warn)">定数が未設定の試薬が ${noPar} 件あります（試薬マスタで入力してください）。</span>` : ''}</p>
+    ${items.map(x => `
+      <div class="order-card ${x.total <= 0 ? 'zero' : ''}">
+        <div class="order-main">
+          <div class="order-code">${x.r.materialCode ? escapeHtml(x.r.materialCode) : '医療材料コード未設定'}</div>
+          <div class="order-name">${escapeHtml(x.r.name)}</div>
+          <div class="order-stats">現在庫 <strong>${x.total}</strong> ／ 閾値 ${x.threshold} ／ 定数 ${x.par ?? '未設定'}</div>
+        </div>
+        <div class="order-need">
+          <div class="num">${x.need === null ? '—' : x.need}</div>
+          <div class="lbl">発注目安</div>
+        </div>
+      </div>
+    `).join('')}
+  `;
+}
+
+/* =========================================================
+   バックアップ／復元
+========================================================= */
+async function downloadBackupFile() {
+  const data = {
+    reagents: await dbGetAll('reagents'),
+    lots: await dbGetAll('lots'),
+    logs: await dbGetAll('logs'),
+    settings: { recordHeader: getRecordHeader() },
+    exportedAt: new Date().toISOString()
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `reagent_backup_${nowStamp()}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  setLastBackup();
+}
+async function exportBackup() {
+  await downloadBackupFile();
+  showToast('バックアップを保存しました');
+  if (currentTab === 'master') renderMasterTab();
+}
+
+/* 自動バックアップ：その日の初回起動時と、データ変更の数分後に「ダウンロード」フォルダへJSONを保存 */
+const AUTO_KEY = 'reagentAutoBackup';        // 'off' で無効
+const AUTO_DAY_KEY = 'reagentAutoBackupDay';
+const AUTO_DELAY_MS = 3 * 60 * 1000;
+let autoTimer = null;
+function autoBackupEnabled() {
+  try { return localStorage.getItem(AUTO_KEY) !== 'off'; } catch (e) { return true; }
+}
+function setAutoBackupEnabled(on) {
+  try { localStorage.setItem(AUTO_KEY, on ? 'on' : 'off'); } catch (e) {}
+}
+async function runAutoBackup() {
+  autoTimer = null;
+  if (!autoBackupEnabled()) return;
+  try {
+    const n = (await dbGetAll('reagents')).length + (await dbGetAll('lots')).length;
+    if (n === 0) return;
+    await downloadBackupFile();
+    try { localStorage.setItem(AUTO_DAY_KEY, todayStr()); } catch (e) {}
+    if (currentTab === 'master') renderMasterTab();
+  } catch (e) { /* ignore */ }
+}
+function scheduleAutoBackup() {
+  if (!autoBackupEnabled()) return;
+  if (autoTimer) clearTimeout(autoTimer);
+  autoTimer = setTimeout(runAutoBackup, AUTO_DELAY_MS);
+}
+async function autoBackupOnLaunch() {
+  if (!autoBackupEnabled()) return;
+  let day = '';
+  try { day = localStorage.getItem(AUTO_DAY_KEY) || ''; } catch (e) {}
+  if (day !== todayStr()) await runAutoBackup();
+}
+
+async function importBackup(file) {
+  try {
+    const text = await file.text();
+    const data = JSON.parse(text);
+    openModal(`
+      <div class="modal-title">データを復元しますか</div>
+      <p style="font-size:.9rem;">現在のすべてのデータを、選択したバックアップファイルの内容で上書きします。この操作は取り消せません。</p>
+      <div class="modal-close-row">
+        <button class="btn" data-action="cancel">キャンセル</button>
+        <button class="btn btn-danger" data-action="confirm">復元する</button>
+      </div>
+    `);
+    document.querySelector('[data-action="cancel"]').addEventListener('click', closeModal);
+    document.querySelector('[data-action="confirm"]').addEventListener('click', async () => {
+      await clearStore('reagents');
+      await clearStore('lots');
+      await clearStore('logs');
+      for (const r of data.reagents || []) await dbPut('reagents', r);
+      for (const l of data.lots || []) await dbPut('lots', l);
+      for (const g of data.logs || []) await dbPut('logs', g);
+      if (data.settings && data.settings.recordHeader) setRecordHeader(data.settings.recordHeader);
+      closeModal();
+      showToast('データを復元しました');
+      renderMasterTab();
+    });
+  } catch (e) {
+    showToast('ファイルを読み込めませんでした: ' + e.message);
+  }
+}
+
+/* =========================================================
+   Tab: 操作ログ
+========================================================= */
+const LOG_TYPES = ['納品登録','使用','個数修正','Lot編集','Lot削除','マスタ新規追加','マスタ編集','マスタ削除'];
+let logsView = 'ops';   // 'ops' = 操作ログ, 'usage' = 使用記録
+
+function logsSegHtml() {
+  return `<div class="seg">
+    <button type="button" data-logs-view="ops" class="${logsView === 'ops' ? 'active' : ''}">操作ログ</button>
+    <button type="button" data-logs-view="usage" class="${logsView === 'usage' ? 'active' : ''}">使用記録（Lotごと）</button>
+  </div>`;
+}
+function bindLogsSeg() {
+  document.querySelectorAll('[data-logs-view]').forEach(b => b.addEventListener('click', () => {
+    logsView = b.dataset.logsView;
+    renderLogsTab();
+  }));
+}
+
+
+/* =========================================================
+   記録ヘッダー（使用記録の画面・印刷・CSVの先頭に付ける任意の項目）
+========================================================= */
+const HEADER_KEY = 'reagentRecordHeader';
+function defaultRecordHeader() {
+  return {
+    title: '試薬使用記録',
+    rows: [
+      { label: '文書番号', value: '' },
+      { label: '版', value: '' },
+      { label: '部署', value: '' },
+      { label: '記録者', value: '' },
+      { label: '確認者', value: '' }
+    ]
+  };
+}
+function getRecordHeader() {
+  try {
+    const v = JSON.parse(localStorage.getItem(HEADER_KEY) || 'null');
+    if (v && Array.isArray(v.rows)) return { title: v.title ?? '', rows: v.rows.map(r => ({ label: r.label || '', value: r.value || '' })) };
+  } catch (e) {}
+  return defaultRecordHeader();
+}
+function setRecordHeader(h) {
+  try { localStorage.setItem(HEADER_KEY, JSON.stringify(h)); } catch (e) {}
+}
+function recordAutoRows(filters) {
+  const period = (filters.from && filters.to) ? `${filters.from} ～ ${filters.to}` : filters.from ? `${filters.from} 以降` : filters.to ? `${filters.to} まで` : '全期間';
+  const basis = filters.mode === 'start' ? '使用開始日が期間内のLot' : '期間内に使用があったLot';
+  const rows = [['出力日時', fmtDateTime(new Date().toISOString())], ['対象期間', period], ['抽出条件', basis]];
+  if (filters.search) rows.push(['検索条件', filters.search]);
+  return rows;
+}
+function recordHeaderHtml(filters) {
+  const h = getRecordHeader();
+  const rows = [...h.rows.filter(r => r.label.trim()).map(r => [r.label, r.value]), ...recordAutoRows(filters)];
+  return `
+    <div class="rec-head">
+      ${h.title ? `<div class="rec-title">${escapeHtml(h.title)}</div>` : ''}
+      <table><tbody>
+        ${rows.map(r => `<tr><th>${escapeHtml(r[0])}</th><td>${escapeHtml(r[1]) || '&nbsp;'}</td></tr>`).join('')}
+      </tbody></table>
+    </div>`;
+}
+function openRecordHeaderModal() {
+  const h = getRecordHeader();
+  let rows = h.rows.map(r => ({ ...r }));
+  const draw = () => {
+    document.getElementById('hdr-rows').innerHTML = rows.map((r, i) => `
+      <div class="hdr-row" data-i="${i}">
+        <div class="field"><label>項目名</label><input type="text" data-k="label" value="${escapeHtml(r.label)}"></div>
+        <div class="field"><label>内容</label><input type="text" data-k="value" value="${escapeHtml(r.value)}"></div>
+        <button type="button" class="icon-btn" data-del="${i}" title="この行を削除">
+          <svg viewBox="0 0 24 24"><path d="M4 7h16"></path><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"></path></svg>
+        </button>
+      </div>`).join('');
+    document.querySelectorAll('#hdr-rows input').forEach(inp => inp.addEventListener('input', () => {
+      const i = Number(inp.closest('.hdr-row').dataset.i);
+      rows[i][inp.dataset.k] = inp.value;
+    }));
+    document.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => { rows.splice(Number(b.dataset.del), 1); draw(); }));
+  };
+  openModal(`
+    <div class="modal-title">記録ヘッダーを編集</div>
+    <p style="font-size:.8rem;color:var(--ink-soft);margin:0 0 12px;">使用記録の画面・印刷・CSVの先頭に付きます。項目は自由に追加・削除できます（例：文書番号、版、施行日、部署、記録者、確認者、承認者）。出力日時と対象期間は自動で付きます。</p>
+    <div class="field"><label>表題</label><input type="text" id="hdr-title" value="${escapeHtml(h.title)}"></div>
+    <div id="hdr-rows"></div>
+    <button type="button" class="btn btn-sm" data-action="hdr-add">＋ 項目を追加</button>
+    <div class="modal-close-row">
+      <button class="btn" data-action="hdr-reset">初期値に戻す</button>
+      <button class="btn" data-action="cancel">キャンセル</button>
+      <button class="btn btn-primary" data-action="save">保存</button>
+    </div>
+  `);
+  draw();
+  document.querySelector('[data-action="hdr-add"]').addEventListener('click', () => { rows.push({ label: '', value: '' }); draw(); });
+  document.querySelector('[data-action="hdr-reset"]').addEventListener('click', () => { const d = defaultRecordHeader(); document.getElementById('hdr-title').value = d.title; rows = d.rows; draw(); });
+  document.querySelector('[data-action="cancel"]').addEventListener('click', closeModal);
+  document.querySelector('[data-action="save"]').addEventListener('click', () => {
+    setRecordHeader({ title: document.getElementById('hdr-title').value.trim(), rows });
+    closeModal();
+    showToast('記録ヘッダーを保存しました');
+    renderUsageRecords();
+  });
+}
+
+/* 使用記録：「使用」ログをLotごとに集計
+   mode 'any'   : 期間内に使用があったLot（使用箱数・最終使用日は期間内の分）
+   mode 'start' : 使用開始日が期間内のLot（使用箱数・最終使用日は全期間の分） */
+async function buildUsageRecords(from, to, mode) {
+  const logs = (await dbGetAll('logs')).sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+  const lots = await dbGetAll('lots');
+  const reagents = await dbGetAll('reagents');
+  const lotById = Object.fromEntries(lots.map(l => [l.id, l]));
+  const reagentById = Object.fromEntries(reagents.map(r => [r.id, r]));
+  const reagentByName = {};
+  reagents.forEach(r => { reagentByName[r.name] = r; });
+  const keyOf = (g) => g.lotId ? 'L' + g.lotId : 'N|' + g.reagentName + '|' + g.lotNumber;
+  const inRange = (day) => (!from || day >= from) && (!to || day <= to);
+  const map = new Map();
+  for (const g of logs) {
+    const isUse = g.type === '使用';
+    const isRestore = g.type === '個数修正' && g.restore === true;
+    if (!isUse && !isRestore) continue;
+    const k = keyOf(g);
+    if (!map.has(k)) map.set(k, { key: k, reagentName: g.reagentName, lotNumber: g.lotNumber, lotId: g.lotId || null, reagentId: g.reagentId || null,
+      first: '', countAll: 0, lastAll: '', countP: 0, lastP: '' });
+    const rec = map.get(k);
+    const day = localDateOf(g.timestamp);
+    if (isUse) {
+      rec.countAll += 1; if (!rec.first) rec.first = g.timestamp; rec.lastAll = g.timestamp;
+      if (inRange(day)) { rec.countP += 1; rec.lastP = g.timestamp; }
+    } else {
+      rec.countAll -= 1;
+      if (inRange(day)) rec.countP -= 1;
+    }
+  }
+  const out = [];
+  for (const r of map.values()) {
+    if (!r.first) continue;
+    const firstDate = localDateOf(r.first);
+    const count = Math.max(mode === 'any' ? r.countP : r.countAll, 0);
+    if (mode === 'any' ? count <= 0 : !inRange(firstDate)) continue;
+    const lastIso = mode === 'any' ? r.lastP : r.lastAll;
+    const lot = r.lotId ? lotById[r.lotId] : null;
+    const reagent = (r.reagentId && reagentById[r.reagentId]) || reagentByName[r.reagentName] || null;
+    out.push({
+      reagentName: r.reagentName, lotNumber: r.lotNumber, count,
+      code: reagent ? (reagent.materialCode || '') : '',
+      expiry: lot ? (lot.expiryDate || '') : '',
+      remaining: lot ? lot.quantity : null,
+      deleted: r.lotId ? !lot : false,
+      firstDate, lastDate: lastIso ? localDateOf(lastIso) : '', first: r.first
+    });
+  }
+  return out.sort((a, b) => a.reagentName.localeCompare(b.reagentName, 'ja') || a.first.localeCompare(b.first));
+}
+
+let usageMode = 'any';
+async function renderUsageRecords() {
+  const content = document.getElementById('content');
+  const searchInput = document.getElementById('usage-filter-search');
+  const fromInput = document.getElementById('usage-filter-from');
+  const toInput = document.getElementById('usage-filter-to');
+  const filters = {
+    search: searchInput ? searchInput.value.trim() : '',
+    from: fromInput ? fromInput.value : '',
+    to: toInput ? toInput.value : '',
+    mode: usageMode
+  };
+  let recs = await buildUsageRecords(filters.from, filters.to, filters.mode);
+  if (filters.search) recs = recs.filter(r => r.reagentName.includes(filters.search) || r.lotNumber.includes(filters.search) || r.code.includes(filters.search));
+  const cntLabel = filters.mode === 'any' ? '期間内の使用箱数' : '使用箱数';
+  const lastLabel = filters.mode === 'any' ? '期間内の最終使用日' : '最終使用日';
+
+  content.innerHTML = `
+    <h2 class="section-title">使用記録</h2>
+    ${logsSegHtml()}
+    <p class="summary-line">試薬ごと・Lotごとに、使用を開始した日と使用した箱数をまとめています。試薬を絞らなければ、全試薬が対象です。</p>
+    ${recordHeaderHtml(filters)}
+    ${periodChipsHtml()}
+    <div class="filter-bar">
+      <input type="date" id="usage-filter-from" value="${filters.from}" title="期間の開始日">
+      <input type="date" id="usage-filter-to" value="${filters.to}" title="期間の終了日">
+      <input type="search" id="usage-filter-search" placeholder="試薬名／Lot／医療材料コードで絞り込み" value="${escapeHtml(filters.search)}">
+    </div>
+    <div class="seg">
+      <button type="button" data-usage-mode="any" class="${filters.mode === 'any' ? 'active' : ''}">期間内に使用があったLot</button>
+      <button type="button" data-usage-mode="start" class="${filters.mode === 'start' ? 'active' : ''}">使用開始日が期間内のLot</button>
+    </div>
+    <div class="btn-row" style="margin-bottom:12px;">
+      <button class="btn btn-sm" data-action="edit-header">記録ヘッダーを編集</button>
+      <button class="btn btn-sm" data-action="print-usage">印刷／PDF保存</button>
+      <button class="btn btn-sm" data-action="export-usage-csv">この一覧をCSVエクスポート</button>
+    </div>
+    ${recs.length === 0 ? '<div class="empty-state">該当する使用記録がありません。</div>' : `
+      <div class="card" style="padding:0;overflow-x:auto;">
+        <table class="log-table">
+          <thead><tr><th>試薬</th><th>医療材料コード</th><th>Lot</th><th>有効期限</th><th>使用開始日</th><th>${cntLabel}</th><th>${lastLabel}</th><th>現在庫</th></tr></thead>
+          <tbody>
+            ${recs.map(r => `
+              <tr>
+                <td>${escapeHtml(r.reagentName)}</td>
+                <td class="mono">${escapeHtml(r.code)}</td>
+                <td class="mono">${escapeHtml(r.lotNumber)}</td>
+                <td class="mono">${fmtDate(r.expiry)}</td>
+                <td class="mono">${r.firstDate}</td>
+                <td class="mono">${r.count}</td>
+                <td class="mono">${r.lastDate}</td>
+                <td class="mono">${r.deleted ? '（Lot削除済）' : (r.remaining === null ? '—' : r.remaining)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `}
+  `;
+  bindLogsSeg();
+  bindPeriodChips('usage-filter-from', 'usage-filter-to');
+  ['usage-filter-search','usage-filter-from','usage-filter-to'].forEach(id => {
+    const el = document.getElementById(id);
+    el.addEventListener('change', renderUsageRecords);
+    if (el.type === 'search') el.addEventListener('keyup', (e) => { if (e.key === 'Enter') renderUsageRecords(); });
+  });
+  content.querySelectorAll('[data-usage-mode]').forEach(b => b.addEventListener('click', () => { usageMode = b.dataset.usageMode; renderUsageRecords(); }));
+  content.querySelector('[data-action="export-usage-csv"]').addEventListener('click', () => {
+    const rows = recs.map(r => [r.reagentName, r.code, r.lotNumber, r.expiry, r.firstDate, r.count, r.lastDate, r.deleted ? 'Lot削除済' : (r.remaining ?? '')]);
+    const h = getRecordHeader();
+    const pre = [];
+    if (h.title) pre.push([h.title]);
+    h.rows.filter(r => r.label.trim()).forEach(r => pre.push([r.label, r.value]));
+    recordAutoRows(filters).forEach(r => pre.push(r));
+    pre.push([]);
+    csvDownload(`usage_records_${todayStr()}.csv`, ['試薬名','医療材料コード','Lot番号','有効期限','使用開始日',cntLabel,lastLabel,'現在庫'], rows, pre);
+  });
+  content.querySelector('[data-action="edit-header"]').addEventListener('click', openRecordHeaderModal);
+  content.querySelector('[data-action="print-usage"]').addEventListener('click', () => window.print());
+}
+
+async function renderLogsTab() {
+  if (logsView === 'usage') return renderUsageRecords();
+  const content = document.getElementById('content');
+  const typeSelect = document.getElementById('log-filter-type');
+  const searchInput = document.getElementById('log-filter-search');
+  const fromInput = document.getElementById('log-filter-from');
+  const toInput = document.getElementById('log-filter-to');
+
+  const filters = {
+    type: typeSelect ? typeSelect.value : '',
+    search: searchInput ? searchInput.value.trim() : '',
+    from: fromInput ? fromInput.value : '',
+    to: toInput ? toInput.value : ''
+  };
+
+  let logs = (await dbGetAll('logs')).sort((a,b) => b.timestamp.localeCompare(a.timestamp));
+  if (filters.type) logs = logs.filter(l => l.type === filters.type);
+  if (filters.search) logs = logs.filter(l => l.reagentName.includes(filters.search) || l.lotNumber.includes(filters.search));
+  if (filters.from) logs = logs.filter(l => localDateOf(l.timestamp) >= filters.from);
+  if (filters.to) logs = logs.filter(l => localDateOf(l.timestamp) <= filters.to);
+
+  content.innerHTML = `
+    <h2 class="section-title">操作ログ</h2>
+    ${logsSegHtml()}
+    ${periodChipsHtml()}
+    <div class="filter-bar">
+      <select id="log-filter-type">
+        <option value="">すべての種別</option>
+        ${LOG_TYPES.map(t => `<option value="${t}" ${filters.type === t ? 'selected' : ''}>${t}</option>`).join('')}
+      </select>
+      <input type="search" id="log-filter-search" placeholder="試薬名／Lotで検索" value="${escapeHtml(filters.search)}">
+      <input type="date" id="log-filter-from" value="${filters.from}">
+      <input type="date" id="log-filter-to" value="${filters.to}">
+    </div>
+    <div class="btn-row" style="margin-bottom:12px;">
+      <button class="btn btn-sm" data-action="export-logs-csv">この一覧をCSVエクスポート</button>
+    </div>
+    ${logs.length === 0 ? '<div class="empty-state">該当するログがありません。</div>' : `
+      <div class="card" style="padding:0;overflow-x:auto;">
+        <table class="log-table">
+          <thead><tr><th>日時</th><th>種別</th><th>試薬</th><th>Lot</th><th>内容</th><th>備考</th></tr></thead>
+          <tbody>
+            ${logs.map(l => `
+              <tr>
+                <td class="mono">${fmtDateTime(l.timestamp)}</td>
+                <td>${escapeHtml(l.type)}</td>
+                <td>${escapeHtml(l.reagentName)}</td>
+                <td class="mono">${escapeHtml(l.lotNumber)}</td>
+                <td>${escapeHtml(l.detail)}</td>
+                <td>${escapeHtml(l.note)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `}
+  `;
+
+  bindLogsSeg();
+  bindPeriodChips('log-filter-from', 'log-filter-to');
+  ['log-filter-type','log-filter-search','log-filter-from','log-filter-to'].forEach(id => {
+    const el = document.getElementById(id);
+    el.addEventListener('change', renderLogsTab);
+    if (el.tagName === 'INPUT' && el.type === 'search') {
+      el.addEventListener('keyup', (e) => { if (e.key === 'Enter') renderLogsTab(); });
+    }
+  });
+  const exportBtn = content.querySelector('[data-action="export-logs-csv"]');
+  if (exportBtn) exportBtn.addEventListener('click', () => exportLogsCSV(logs));
+}
+
+function exportLogsCSV(logs) {
+  const rows = logs.map(l => [fmtDateTime(l.timestamp), l.type, l.reagentName, l.lotNumber, l.detail, l.note]);
+  csvDownload(`operation_logs_${todayStr()}.csv`, ['日時','種別','試薬名','Lot番号','内容','備考'], rows);
+}
+
+
+/* 可能なら連続オートフォーカスを要求（非対応端末では何もしない） */
+function tryContinuousFocus() {
+  try {
+    const video = document.getElementById('scan-video');
+    const stream = video && video.srcObject;
+    const track = stream && stream.getVideoTracks && stream.getVideoTracks()[0];
+    if (!track || !track.getCapabilities) return;
+    const caps = track.getCapabilities();
+    if (caps.focusMode && caps.focusMode.includes('continuous')) {
+      track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+    }
+  } catch (e) { /* ignore */ }
+}
+
+/* =========================================================
+   データ保護：永続ストレージ要求とバックアップ促し
+========================================================= */
+const BACKUP_KEY = 'reagentLastBackupAt';
+function getLastBackup() {
+  try { return localStorage.getItem(BACKUP_KEY) || ''; } catch (e) { return ''; }
+}
+function setLastBackup() {
+  try { localStorage.setItem(BACKUP_KEY, new Date().toISOString()); } catch (e) { /* ignore */ }
+}
+function backupDaysAgo() {
+  const v = getLastBackup();
+  if (!v) return null;
+  return Math.floor((Date.now() - new Date(v).getTime()) / 86400000);
+}
+async function ensurePersistentStorage() {
+  try {
+    if (navigator.storage && navigator.storage.persist) {
+      const already = await navigator.storage.persisted();
+      if (already) return true;
+      return await navigator.storage.persist();
+    }
+  } catch (e) { /* ignore */ }
+  return false;
+}
+async function backupStatusHtml() {
+  let persisted = false;
+  try { persisted = navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted() : false; } catch (e) {}
+  const d = backupDaysAgo();
+  let line;
+  if (d === null) line = '<strong style="color:var(--danger)">まだバックアップを保存していません。</strong>';
+  else if (d >= 7) line = `<strong style="color:var(--warn)">最後のバックアップから ${d} 日経過しています。</strong>`;
+  else line = `最後のバックアップ：${d === 0 ? '今日' : d + ' 日前'}`;
+  const p = persisted ? '端末のデータ保護：有効（ブラウザが自動削除しにくい状態）' : '端末のデータ保護：未確認（バックアップを定期的に保存してください）';
+  return `<p>${line}<br>${p}</p>`;
+}
+
+/* =========================================================
+   Init
+========================================================= */
+(async function init() {
+  document.querySelector('.tab-btn[data-tab="use"]').classList.add('active');
+  await renderUseTab();
+  ensurePersistentStorage();
+  setTimeout(autoBackupOnLaunch, 1500);
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>
